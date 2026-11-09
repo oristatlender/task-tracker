@@ -33,6 +33,11 @@ create index if not exists tasks_user_idx on public.tasks (user_id);
 create index if not exists projects_user_idx on public.projects (user_id);
 create index if not exists tasks_project_idx on public.tasks (project_id);
 
+-- Let signed-in users reach the tables at all (newer Supabase projects don't do this automatically).
+-- The Row Level Security rules below then limit each person to their own rows.
+grant select, insert, update, delete on public.projects, public.tasks to authenticated;
+revoke all on public.projects, public.tasks from anon;
+
 -- Row Level Security: every row is tagged with its owner, and only the owner can see it.
 alter table public.projects enable row level security;
 alter table public.tasks enable row level security;

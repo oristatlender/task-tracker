@@ -31,6 +31,7 @@ create table if not exists public.tasks (
 
 create index if not exists tasks_user_idx on public.tasks (user_id);
 create index if not exists projects_user_idx on public.projects (user_id);
+create index if not exists tasks_project_idx on public.tasks (project_id);
 
 -- Row Level Security: every row is tagged with its owner, and only the owner can see it.
 alter table public.projects enable row level security;
@@ -38,11 +39,11 @@ alter table public.tasks enable row level security;
 
 drop policy if exists "own projects" on public.projects;
 create policy "own projects" on public.projects
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "own tasks" on public.tasks;
 create policy "own tasks" on public.tasks
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- Private picture storage. Files are kept in a folder named after your user id.
 insert into storage.buckets (id, name, public)
@@ -50,13 +51,21 @@ values ('task-images', 'task-images', false)
 on conflict (id) do nothing;
 
 drop policy if exists "own images read" on storage.objects;
-create policy "own images read" on storage.objects for select
-  using (bucket_id = 'task-images' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "own images read" on storage.objects for select to authenticated
+  using (bucket_id = 'task-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 drop policy if exists "own images write" on storage.objects;
-create policy "own images write" on storage.objects for insert
-  with check (bucket_id = 'task-images' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "own images write" on storage.objects for insert to authenticated
+  with check (bucket_id = 'task-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 drop policy if exists "own images delete" on storage.objects;
-create policy "own images delete" on storage.objects for delete
-  using (bucket_id = 'task-images' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "own images delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'task-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Newer Supabase projects include a helper that switches on RLS for new tables automatically.
+-- It's only meant to run behind the scenes, so stop it being callable from the public API.
+do $$ begin
+  if exists (select 1 from pg_proc where proname = 'rls_auto_enable' and pronamespace = 'public'::regnamespace) then
+    revoke execute on function public.rls_auto_enable() from anon, authenticated, public;
+  end if;
+end $$;

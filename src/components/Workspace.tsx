@@ -1,0 +1,139 @@
+import { Menu as MenuIcon, Plus, Search, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useMemo, useState } from 'react'
+import { FullScreenSpinner } from './Spinner'
+import { useStore } from '@/state/store'
+import { Board } from './Board'
+import { Sidebar } from './Sidebar'
+import { TaskDialog } from './TaskDialog'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+
+const SELECTED_KEY = 'selected-project'
+
+/** The main screen: project list on the left, board on the right. */
+export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
+  const { ready, tasks, projects, createTask, error, clearError } = useStore()
+  const [selected, setSelected] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(SELECTED_KEY)
+    } catch {
+      return null
+    }
+  })
+  const [openTask, setOpenTask] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [navOpen, setNavOpen] = useState(false)
+
+  const project = projects.find((p) => p.id === selected) ?? null
+
+  useEffect(() => {
+    try {
+      if (selected) localStorage.setItem(SELECTED_KEY, selected)
+      else localStorage.removeItem(SELECTED_KEY)
+    } catch {
+      /* ignore */
+    }
+  }, [selected])
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return tasks.filter(
+      (t) =>
+        (!project || t.projectId === project.id) &&
+        (!q || t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q) || t.tags.some((g) => g.toLowerCase().includes(q))),
+    )
+  }, [tasks, project, query])
+
+  const newTask = () => {
+    const t = createTask({ title: 'Untitled task', projectId: project?.id ?? null, status: 'not_started' })
+    setOpenTask(t.id)
+  }
+
+  // Press "N" anywhere (outside a text box) to add a task.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !el.closest('input,textarea,select,[contenteditable],[role=dialog]')) {
+        e.preventDefault()
+        newTask()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  if (!ready) return <FullScreenSpinner />
+
+  return (
+    <div className="flex h-full">
+      <div className="hidden md:block">
+        <Sidebar selected={project?.id ?? null} onSelect={setSelected} onSignOut={onSignOut} />
+      </div>
+
+      {/* Phone / narrow screens: sidebar slides in */}
+      <AnimatePresence>
+        {navOpen && (
+          <>
+            <motion.div className="fixed inset-0 z-40 bg-black/40 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setNavOpen(false)} />
+            <motion.div className="fixed inset-y-0 left-0 z-40 md:hidden" initial={{ x: -264 }} animate={{ x: 0 }} exit={{ x: -264 }} transition={{ type: 'spring', damping: 30, stiffness: 300 }}>
+              <Sidebar
+                selected={project?.id ?? null}
+                onSelect={(id) => {
+                  setSelected(id)
+                  setNavOpen(false)
+                }}
+                onSignOut={onSignOut}
+              />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-3 md:px-6 md:pt-5">
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
+            <MenuIcon />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              {project && <span className="size-3 shrink-0 rounded-full" style={{ background: project.color }} />}
+              <h1 className="truncate text-xl font-semibold tracking-tight">{project?.name ?? 'All tasks'}</h1>
+            </div>
+            {project?.description && <p className="mt-0.5 truncate text-sm text-muted-foreground">{project.description}</p>}
+          </div>
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-9 pl-8" />
+          </div>
+          <Button onClick={newTask} title="New task (N)">
+            <Plus /> New task
+          </Button>
+        </header>
+
+        <div className="min-h-0 flex-1">
+          <Board tasks={visible} projectId={project?.id ?? null} onOpenTask={setOpenTask} />
+        </div>
+      </main>
+
+      <TaskDialog taskId={openTask} onClose={() => setOpenTask(null)} />
+
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            className="fixed bottom-4 left-1/2 z-[70] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg border bg-popover px-4 py-3 text-sm shadow-lg"
+            role="alert"
+          >
+            <span className="text-destructive">{error}</span>
+            <button onClick={clearError} className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label="Dismiss">
+              <X className="size-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}

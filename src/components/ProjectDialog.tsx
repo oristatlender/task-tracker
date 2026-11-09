@@ -1,7 +1,6 @@
-import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { PROJECT_COLORS, type Project } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { DEFAULT_PROJECT_EMOJI, type Project } from '@/lib/types'
+import { EmojiPicker } from './EmojiPicker'
 import { useStore } from '@/state/store'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
@@ -34,13 +33,13 @@ function ProjectForm({ project, onClose, onCreated }: { project?: Project; onClo
   const { createProject, updateProject } = useStore()
   const [name, setName] = useState(project?.name ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
-  const [color, setColor] = useState(project?.color ?? PROJECT_COLORS[6])
+  const [emoji, setEmoji] = useState(project?.emoji ?? DEFAULT_PROJECT_EMOJI)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    if (project) updateProject(project.id, { name: name.trim(), description, color })
-    else onCreated?.(createProject({ name: name.trim(), description, color }))
+    if (project) updateProject(project.id, { name: name.trim(), description, emoji })
+    else onCreated?.(createProject({ name: name.trim(), description, emoji }))
     onClose()
   }
 
@@ -49,28 +48,18 @@ function ProjectForm({ project, onClose, onCreated }: { project?: Project; onClo
       <h2 className="text-lg font-semibold">{project ? 'Edit project' : 'New project'}</h2>
       <div className="space-y-1.5">
         <Label htmlFor="pname">Name</Label>
-        <Input id="pname" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Website redesign" />
+        <div className="flex items-center gap-2">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border text-lg">{emoji}</span>
+          <Input id="pname" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Website redesign" />
+        </div>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="pdesc">Description</Label>
         <Textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this project about?" />
       </div>
       <div className="space-y-1.5">
-        <Label>Color</Label>
-        <div className="flex flex-wrap gap-2">
-          {PROJECT_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setColor(c)}
-              className={cn('flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-popover transition', color === c && 'ring-2 ring-foreground')}
-              style={{ background: c }}
-              aria-label={`Color ${c}`}
-            >
-              {color === c && <Check className="size-4 text-white" strokeWidth={3} />}
-            </button>
-          ))}
-        </div>
+        <Label>Emoji</Label>
+        <EmojiPicker value={emoji} onChange={setEmoji} />
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onClose}>

@@ -1,7 +1,7 @@
 import { Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { exportBackup, readBackup } from '@/lib/backup'
-import type { Project } from '@/lib/types'
+import { STATUSES, type Project, type Status } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { useTheme } from '@/state/theme'
@@ -27,7 +27,8 @@ export function Sidebar({
 
   const stats = (pid: string | null) => {
     const list = pid ? tasks.filter((t) => t.projectId === pid) : tasks
-    return { total: list.length, done: list.filter((t) => t.status === 'completed').length }
+    const counts = Object.fromEntries(STATUSES.map((s) => [s.id, list.filter((t) => t.status === s.id).length])) as Record<Status, number>
+    return { total: list.length, done: counts.completed, counts }
   }
 
   return (
@@ -110,7 +111,7 @@ export function Sidebar({
             active={selected === p.id}
             onClick={() => onSelect(p.id)}
             label={p.name}
-            color={p.color}
+            emoji={p.emoji}
             {...stats(p.id)}
             menu={
               <Menu>
@@ -178,17 +179,19 @@ function NavItem({
   active,
   onClick,
   label,
-  color,
+  emoji,
   total,
   done,
+  counts,
   menu,
 }: {
   active: boolean
   onClick: () => void
   label: string
-  color?: string
+  emoji?: string
   total: number
   done: number
+  counts: Record<Status, number>
   menu?: React.ReactNode
 }) {
   return (
@@ -203,16 +206,17 @@ function NavItem({
       )}
     >
       <div className="flex items-center gap-2">
-        {color ? <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} /> : <LayoutGrid className="size-3.5 text-muted-foreground" />}
+        {emoji ? <span className="w-4 shrink-0 text-center text-sm leading-none">{emoji}</span> : <LayoutGrid className="size-3.5 text-muted-foreground" />}
         <span className="flex-1 truncate">{label}</span>
         {menu}
         <span className="text-xs font-normal text-muted-foreground tabular-nums">
           {done}/{total}
         </span>
       </div>
-      {color && total > 0 && (
-        <div className="ml-4.5 h-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full transition-all" style={{ width: `${(done / total) * 100}%`, background: color }} />
+      {emoji && total > 0 && (
+        // A thin bar split by status colour, so you can see progress at a glance.
+        <div className="ml-6 flex h-1 gap-px overflow-hidden rounded-full bg-muted" title={STATUSES.map((s) => `${s.label}: ${counts[s.id]}`).join(' · ')}>
+          {STATUSES.map((s) => (counts[s.id] ? <div key={s.id} className={cn('h-full transition-all', s.bar)} style={{ width: `${(counts[s.id] / total) * 100}%` }} /> : null))}
         </div>
       )}
     </div>

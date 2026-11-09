@@ -1,4 +1,5 @@
-import { Menu as MenuIcon, Plus, Search, X } from 'lucide-react'
+import { Menu as MenuIcon, Plus, Search, Users, X } from 'lucide-react'
+import { htmlToText } from './RichText'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { FullScreenSpinner } from './Spinner'
@@ -41,9 +42,21 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
     return tasks.filter(
       (t) =>
         (!project || t.projectId === project.id) &&
-        (!q || t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q) || t.tags.some((g) => g.toLowerCase().includes(q))),
+        (!q ||
+          t.title.toLowerCase().includes(q) ||
+          htmlToText(t.description).toLowerCase().includes(q) ||
+          t.tags.some((g) => g.toLowerCase().includes(q)) ||
+          t.stakeholders.some((g) => g.toLowerCase().includes(q))),
     )
   }, [tasks, project, query])
+
+  // Everyone named on this project's tasks, with how many tasks each appears on.
+  const stakeholders = useMemo(() => {
+    if (!project) return []
+    const counts = new Map<string, number>()
+    tasks.filter((t) => t.projectId === project.id).forEach((t) => t.stakeholders.forEach((n) => counts.set(n, (counts.get(n) ?? 0) + 1)))
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  }, [tasks, project])
 
   const newTask = () => {
     const t = createTask({ title: 'Untitled task', projectId: project?.id ?? null, status: 'not_started' })
@@ -97,10 +110,27 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
           </Button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              {project && <span className="size-3 shrink-0 rounded-full" style={{ background: project.color }} />}
+              {project && <span className="text-xl leading-none">{project.emoji}</span>}
               <h1 className="truncate text-xl font-semibold tracking-tight">{project?.name ?? 'All tasks'}</h1>
             </div>
             {project?.description && <p className="mt-0.5 truncate text-sm text-muted-foreground">{project.description}</p>}
+            {project && stakeholders.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="flex items-center gap-1 text-muted-foreground">
+                  <Users className="size-3.5" /> Stakeholders:
+                </span>
+                {stakeholders.map(([name, n]) => (
+                  <button
+                    key={name}
+                    onClick={() => setQuery(name)}
+                    title={`Show the ${n} task${n === 1 ? '' : 's'} involving ${name}`}
+                    className="cursor-pointer rounded-full bg-secondary px-2 py-0.5 hover:bg-accent"
+                  >
+                    {name} <span className="text-muted-foreground tabular-nums">{n}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />

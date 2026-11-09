@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { AppData, Project, Task, TaskImage } from '../types'
+import { DEFAULT_PROJECT_EMOJI, type AppData, type Project, type Task, type TaskImage } from '../types'
 import { compressImage, newId } from '../utils'
 import type { StorageBackend } from './types'
 
@@ -27,9 +27,11 @@ type TaskRow = {
   priority: Task['priority']
   due_date: string | null
   tags: string[]
+  stakeholders: string[]
   links: Task['links']
   images: TaskImage[]
   checklist: Task['checklist']
+  comments: Task['comments']
   position: number
   created_at: string
   updated_at: string
@@ -44,9 +46,11 @@ const toRow = (t: Task): TaskRow => ({
   priority: t.priority,
   due_date: t.dueDate,
   tags: t.tags,
+  stakeholders: t.stakeholders,
   links: t.links,
   images: t.images.map(({ url: _u, ...rest }) => rest),
   checklist: t.checklist,
+  comments: t.comments,
   position: t.position,
   created_at: t.createdAt,
   updated_at: t.updatedAt,
@@ -61,9 +65,11 @@ const fromRow = (r: TaskRow): Task => ({
   priority: r.priority ?? 'none',
   dueDate: r.due_date,
   tags: r.tags ?? [],
+  stakeholders: r.stakeholders ?? [],
   links: r.links ?? [],
   images: r.images ?? [],
   checklist: r.checklist ?? [],
+  comments: r.comments ?? [],
   position: r.position,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -82,7 +88,7 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
         client.from('projects').select('*').order('created_at'),
         client.from('tasks').select('*').order('position'),
       ])
-      const ps = check(projects) as Array<{ id: string; name: string; description: string; color: string; created_at: string }>
+      const ps = check(projects) as Array<{ id: string; name: string; description: string; emoji: string | null; created_at: string }>
       const ts = (check(tasks) as TaskRow[]).map(fromRow)
 
       // Pictures are stored privately, so we ask Supabase for temporary viewing links.
@@ -94,7 +100,7 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
       }
 
       return {
-        projects: ps.map((p) => ({ id: p.id, name: p.name, description: p.description ?? '', color: p.color, createdAt: p.created_at })),
+        projects: ps.map((p) => ({ id: p.id, name: p.name, description: p.description ?? '', emoji: p.emoji || DEFAULT_PROJECT_EMOJI, createdAt: p.created_at })),
         tasks: ts,
       }
     },
@@ -111,7 +117,7 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
       check(
         await client
           .from('projects')
-          .upsert({ id: p.id, name: p.name, description: p.description, color: p.color, created_at: p.createdAt }),
+          .upsert({ id: p.id, name: p.name, description: p.description, emoji: p.emoji, created_at: p.createdAt }),
       )
     },
     async deleteProject(id) {

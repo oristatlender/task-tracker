@@ -110,3 +110,18 @@
 @keyframes dialog-in {
   from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
 }
+
+/* Formatting inside the description editor */
+.rich p { margin: 0.25rem 0; }
+.rich ul { list-style: disc; padding-left: 1.25rem; margin: 0.25rem 0; }
+.rich ol { list-style: decimal; padding-left: 1.4rem; margin: 0.25rem 0; }
+.rich li > p { margin: 0.1rem 0; }
+.rich strong { font-weight: 600; }
+.rich a { text-decoration: underline; text-underline-offset: 2px; }
+.rich p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

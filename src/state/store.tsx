@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { StorageBackend } from '@/lib/storage/types'
 import type { AppData, Project, Status, Task, TaskImage } from '@/lib/types'
-import { PROJECT_COLORS } from '@/lib/types'
+import { DEFAULT_PROJECT_EMOJI, PRIORITY_RANK } from '@/lib/types'
+import { normalize } from '@/lib/normalize'
 import { newId, now } from '@/lib/utils'
 
 /*
@@ -52,7 +53,8 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
   useEffect(() => {
     backend
       .load()
-      .then((d) => {
+      .then((raw) => {
+        const d = normalize(raw)
         setProjects(d.projects)
         setTasks(d.tasks)
       })
@@ -75,9 +77,11 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
         priority: 'none',
         dueDate: null,
         tags: [],
+        stakeholders: [],
         links: [],
         images: [],
         checklist: [],
+        comments: [],
         ...fields,
         id: newId(),
         status,
@@ -104,13 +108,17 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
     [backend, save],
   )
 
-  /** Put a task into `status`, just above `beforeId` (or at the bottom when null). */
+  /**
+   * Put a task into `status`, just above `beforeId` (or at the bottom when null).
+   * Columns are sorted by priority first, so we only reorder among tasks with the same priority.
+   */
   const moveTask = useCallback<Store['moveTask']>(
     (id, status, beforeId) => {
       const all = tasksRef.current
       const moving = all.find((t) => t.id === id)
       if (!moving) return
-      const column = all.filter((t) => t.status === status && t.id !== id).sort(byPosition)
+      const rank = PRIORITY_RANK[moving.priority]
+      const column = all.filter((t) => t.status === status && t.id !== id && PRIORITY_RANK[t.priority] === rank).sort(byPosition)
       const idx = beforeId ? column.findIndex((t) => t.id === beforeId) : column.length
       const insertAt = idx === -1 ? column.length : idx
       const prev = column[insertAt - 1]
@@ -142,7 +150,7 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
     (fields) => {
       const project: Project = {
         description: '',
-        color: PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)],
+        emoji: DEFAULT_PROJECT_EMOJI,
         ...fields,
         id: newId(),
         createdAt: now(),
@@ -179,7 +187,8 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
 
   /** Add projects and tasks from a backup file. Existing items with the same id are replaced. */
   const importData = useCallback(
-    async (data: AppData) => {
+    async (raw: AppData) => {
+      const data = normalize(raw)
       for (const p of data.projects) await backend.saveProject(p)
       // Pictures in a backup are embedded data URLs; re-upload them when using Supabase.
       const tasksToSave: Task[] = []
@@ -194,7 +203,7 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
         tasksToSave.push({ ...t, images })
       }
       await backend.saveTasks(tasksToSave)
-      const fresh = await backend.load()
+      const fresh = normalize(await backend.load())
       setProjects(fresh.projects)
       setTasks(fresh.tasks)
     },

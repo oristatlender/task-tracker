@@ -1,11 +1,12 @@
-import { Check, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { Check, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { PRIORITIES, STATUSES, type Task } from '@/lib/types'
+import { PRIORITIES, STATUSES, statusInfo, type Task, type TaskComment } from '@/lib/types'
 import { cn, hostOf, newId, normalizeUrl } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Label, Select, Textarea } from './ui/input'
+import { RichTextEditor } from './RichText'
 
 /*
   The full task view. Everything saves as you go: text fields save when you click away,
@@ -26,10 +27,10 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
 }
 
 function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { updateTask, deleteTask, projects } = useStore()
+  const { updateTask, deleteTask, projects, tasks } = useStore()
+  const allStakeholders = [...new Set(tasks.flatMap((t) => t.stakeholders))].sort((a, b) => a.localeCompare(b))
   const set = (patch: Partial<Task>) => updateTask(task.id, patch)
   const [title, setTitle] = useState(task.title)
-  const [description, setDescription] = useState(task.description)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   return (
@@ -49,24 +50,23 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
 
           <div className="space-y-1.5">
             <Label>Description</Label>
-            <Textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => description !== task.description && set({ description })}
-              placeholder="Add more detail…"
-              className="min-h-28 resize-y"
-            />
+            <RichTextEditor value={task.description} onSave={(description) => set({ description })} />
           </div>
 
           <Checklist task={task} set={set} />
           <Links task={task} set={set} />
           <Images task={task} set={set} />
+          <Comments task={task} set={set} />
         </div>
 
         {/* Details sidebar */}
         <aside className="space-y-4 md:border-l md:pl-5">
           <Field label="Status">
-            <Select value={task.status} onChange={(e) => set({ status: e.target.value as Task['status'] })}>
+            <Select
+              value={task.status}
+              onChange={(e) => set({ status: e.target.value as Task['status'] })}
+              className={cn('border-transparent font-medium', statusInfo(task.status).tint, statusInfo(task.status).text)}
+            >
               {STATUSES.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
@@ -103,7 +103,15 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
               )}
             </div>
           </Field>
-          <Tags task={task} set={set} />
+          <ChipField
+            label="Stakeholders"
+            placeholder="Add a name + Enter"
+            values={task.stakeholders}
+            onChange={(stakeholders) => set({ stakeholders })}
+            suggestions={allStakeholders}
+            hint="For your records only. Nobody is notified."
+          />
+          <ChipField label="Tags" placeholder="Add tag + Enter" values={task.tags} onChange={(tags) => set({ tags })} />
           <p className="pt-2 text-xs text-muted-foreground">
             Created {new Date(task.createdAt).toLocaleDateString()}
             <br />
@@ -267,7 +275,32 @@ function Checklist({ task, set }: { task: Task; set: Setter }) {
   )
 }
 
+/** Edit a saved link's address and label in place. Enter saves. */
+function LinkEditor({ initial, onSave, onCancel }: { initial: { url: string; label: string }; onSave: (url: string, label: string) => void; onCancel: () => void }) {
+  const [url, setUrl] = useState(initial.url)
+  const [label, setLabel] = useState(initial.label)
+  const save = () => (url.trim() ? onSave(url, label) : onCancel())
+  const onKey = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), save())
+  return (
+    <li className="space-y-2 rounded-md border bg-muted/40 p-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={onKey} placeholder="https://…" aria-label="Link address" className="h-8" />
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={onKey} placeholder="Label (optional)" aria-label="Link label" className="h-8 sm:w-40" />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button size="xs" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="xs" onClick={save} disabled={!url.trim()}>
+          Save
+        </Button>
+      </div>
+    </li>
+  )
+}
+
 function Links({ task, set }: { task: Task; set: Setter }) {
+  const [editing, setEditing] = useState<string | null>(null)
   const [url, setUrl] = useState('')
   const [label, setLabel] = useState('')
   const add = () => {
@@ -281,23 +314,44 @@ function Links({ task, set }: { task: Task; set: Setter }) {
       <SectionTitle icon={<Link2 />}>Links</SectionTitle>
       {task.links.length > 0 && (
         <ul className="space-y-1">
-          {task.links.map((l) => (
-            <li key={l.id} className="group flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-              <Globe className="size-4 shrink-0 text-muted-foreground" />
-              <a href={l.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-baseline gap-2 hover:underline">
-                <span className="truncate text-sm">{l.label || hostOf(l.url)}</span>
-                {l.label && <span className="truncate text-xs text-muted-foreground">{hostOf(l.url)}</span>}
-              </a>
-              <ExternalLink className="size-3.5 text-muted-foreground" />
-              <button
-                onClick={() => set({ links: task.links.filter((x) => x.id !== l.id) })}
-                className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
-                aria-label="Remove link"
-              >
-                <X className="size-3.5" />
-              </button>
-            </li>
-          ))}
+          {task.links.map((l) =>
+            editing === l.id ? (
+              <LinkEditor
+                key={l.id}
+                initial={l}
+                onCancel={() => setEditing(null)}
+                onSave={(url, label) => {
+                  set({ links: task.links.map((x) => (x.id === l.id ? { ...x, url: normalizeUrl(url), label: label.trim() } : x)) })
+                  setEditing(null)
+                }}
+              />
+            ) : (
+              <li key={l.id} className="group flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+                <Globe className="size-4 shrink-0 text-muted-foreground" />
+                <a href={l.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-baseline gap-2 hover:underline" title={l.url}>
+                  <span className="truncate text-sm">{l.label || hostOf(l.url)}</span>
+                  {l.label && <span className="truncate text-xs text-muted-foreground">{hostOf(l.url)}</span>}
+                  <ExternalLink className="size-3 shrink-0 self-center text-muted-foreground" />
+                </a>
+                <button
+                  onClick={() => setEditing(l.id)}
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
+                  aria-label="Edit link"
+                  title="Edit link"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+                <button
+                  onClick={() => set({ links: task.links.filter((x) => x.id !== l.id) })}
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
+                  aria-label="Remove link"
+                  title="Remove link"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -419,21 +473,37 @@ function Images({ task, set }: { task: Task; set: Setter }) {
   )
 }
 
-function Tags({ task, set }: { task: Task; set: Setter }) {
+/** A list of little removable "chips" (used for tags and stakeholders). */
+function ChipField({
+  label,
+  placeholder,
+  values,
+  onChange,
+  suggestions,
+  hint,
+}: {
+  label: string
+  placeholder: string
+  values: string[]
+  onChange: (v: string[]) => void
+  suggestions?: string[]
+  hint?: string
+}) {
   const [text, setText] = useState('')
+  const listId = `chips-${label}`
   const add = () => {
     const t = text.trim().replace(/,$/, '')
-    if (t && !task.tags.includes(t)) set({ tags: [...task.tags, t] })
+    if (t && !values.some((v) => v.toLowerCase() === t.toLowerCase())) onChange([...values, t])
     setText('')
   }
   return (
-    <Field label="Tags">
-      {task.tags.length > 0 && (
+    <Field label={label}>
+      {values.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {task.tags.map((tag) => (
-            <span key={tag} className="flex items-center gap-1 rounded bg-secondary py-0.5 pr-1 pl-1.5 text-xs">
-              {tag}
-              <button onClick={() => set({ tags: task.tags.filter((t) => t !== tag) })} className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${tag}`}>
+          {values.map((v) => (
+            <span key={v} className="flex items-center gap-1 rounded bg-secondary py-0.5 pr-1 pl-1.5 text-xs">
+              {v}
+              <button onClick={() => onChange(values.filter((x) => x !== v))} className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label={`Remove ${v}`}>
                 <X className="size-3" />
               </button>
             </span>
@@ -445,9 +515,117 @@ function Tags({ task, set }: { task: Task; set: Setter }) {
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ',') && (e.preventDefault(), add())}
         onBlur={add}
-        placeholder="Add tag + Enter"
+        placeholder={placeholder}
         className="h-8"
+        list={suggestions ? listId : undefined}
       />
+      {suggestions && (
+        <datalist id={listId}>
+          {suggestions.filter((s) => !values.includes(s)).map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      )}
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </Field>
+  )
+}
+
+function formatStamp(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+/** A running log of notes on the task, newest first, each stamped with the date and time. */
+function Comments({ task, set }: { task: Task; set: Setter }) {
+  const [text, setText] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const sorted = [...task.comments].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+  const add = () => {
+    const t = text.trim()
+    if (!t) return
+    const c: TaskComment = { id: newId(), text: t, createdAt: new Date().toISOString() }
+    set({ comments: [...task.comments, c] })
+    setText('')
+  }
+  const saveEdit = (id: string) => {
+    const t = draft.trim()
+    if (t) set({ comments: task.comments.map((c) => (c.id === id ? { ...c, text: t, editedAt: new Date().toISOString() } : c)) })
+    setEditing(null)
+  }
+
+  return (
+    <div className="space-y-2">
+      <SectionTitle icon={<MessageSquare />}>
+        Comments {task.comments.length > 0 && <span className="tabular-nums">· {task.comments.length}</span>}
+      </SectionTitle>
+      <div className="space-y-2">
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              add()
+            }
+          }}
+          placeholder="Log progress or leave a note for next time…"
+          className="min-h-16 resize-y"
+        />
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] text-muted-foreground">Ctrl/Cmd + Enter to post</span>
+          <Button size="sm" onClick={add} disabled={!text.trim()}>
+            Add comment
+          </Button>
+        </div>
+      </div>
+      {sorted.length > 0 && (
+        <ol className="space-y-2 pt-1">
+          {sorted.map((c) => (
+            <li key={c.id} className="group rounded-lg border bg-muted/40 px-3 py-2">
+              <div className="mb-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                <time dateTime={c.createdAt}>{formatStamp(c.createdAt)}</time>
+                {c.editedAt && <span title={`Edited ${formatStamp(c.editedAt)}`}>· edited</span>}
+                <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <button
+                    onClick={() => {
+                      setEditing(c.id)
+                      setDraft(c.text)
+                    }}
+                    className="cursor-pointer rounded p-1 hover:bg-accent hover:text-foreground"
+                    aria-label="Edit comment"
+                  >
+                    <Pencil className="size-3" />
+                  </button>
+                  <button
+                    onClick={() => confirm('Delete this comment?') && set({ comments: task.comments.filter((x) => x.id !== c.id) })}
+                    className="cursor-pointer rounded p-1 hover:bg-accent hover:text-destructive"
+                    aria-label="Delete comment"
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                </span>
+              </div>
+              {editing === c.id ? (
+                <div className="space-y-2">
+                  <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus className="min-h-16" />
+                  <div className="flex justify-end gap-2">
+                    <Button size="xs" variant="ghost" onClick={() => setEditing(null)}>
+                      Cancel
+                    </Button>
+                    <Button size="xs" onClick={() => saveEdit(c.id)}>
+                      Save
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm whitespace-pre-wrap">{c.text}</p>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   )
 }

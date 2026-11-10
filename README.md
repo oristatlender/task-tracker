@@ -2,7 +2,11 @@
 
 A simple Kanban board for projects and tasks. Drag cards between **Backlog**, **Not Started**, **In Progress** and **Completed**, and group related tasks under a **project** (like stories under an epic).
 
-Each task has a title, description, status, project, priority, due date, tags, a checklist, links and images (drop, pick, or paste a screenshot).
+Each task has a title, a formatted description (bold, italic, bullet and numbered lists), status, project, priority, due date, stakeholders, tags, a checklist, links, images (drop, pick, or paste a screenshot) and a timestamped comment log.
+
+- Each column is sorted by priority (Urgent at the top). Dragging reorders cards within the same priority.
+- Projects have an emoji; colours belong to statuses.
+- Stakeholder names on tasks roll up into a list at the top of the project view (click a name to filter). They're for your records only; nobody is notified.
 
 Handy extras:
 - Press **N** anywhere to add a task.
@@ -44,6 +48,12 @@ If Supabase settings are present, the app uses Supabase. Otherwise it uses brows
 6. **Give them to the app:**
    - **On Vercel:** Project → **Settings** → **Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then redeploy.
    - **On your computer (optional):** copy `.env.example` to `.env.local` and paste the values in.
+
+---
+
+### Updating an existing database
+
+When a new version adds database fields, there's a small script in `supabase/migrations/`. Paste it into the SQL Editor and click Run, the same way as the setup script. They're safe to run more than once.
 
 ---
 

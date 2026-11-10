@@ -17,7 +17,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { STATUSES, type Status, type Task } from '@/lib/types'
+import { PRIORITY_RANK, STATUSES, statusInfo, type Status, type Task } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { QuickAdd } from './QuickAdd'
@@ -46,12 +46,6 @@ const collision: CollisionDetection = (args) => {
   return closestCorners(args)
 }
 
-const STATUS_DOT: Record<Status, string> = {
-  backlog: 'bg-zinc-400',
-  not_started: 'bg-sky-500',
-  in_progress: 'bg-amber-500',
-  completed: 'bg-emerald-500',
-}
 
 export function Board({ tasks, projectId, onOpenTask }: { tasks: Task[]; projectId: string | null; onOpenTask: (id: string) => void }) {
   const { moveTask } = useStore()
@@ -59,7 +53,10 @@ export function Board({ tasks, projectId, onOpenTask }: { tasks: Task[]; project
 
   const columns = useMemo(() => {
     const c = Object.fromEntries(STATUSES.map((s) => [s.id, [] as string[]])) as Columns
-    ;[...tasks].sort((a, b) => a.position - b.position).forEach((t) => c[t.status].push(t.id))
+    // Highest priority first; within the same priority, your own drag order.
+    ;[...tasks]
+      .sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || a.position - b.position)
+      .forEach((t) => c[t.status].push(t.id))
     return c
   }, [tasks])
 
@@ -108,7 +105,9 @@ export function Board({ tasks, projectId, onOpenTask }: { tasks: Task[]; project
     const overIdx = list.indexOf(String(over.id))
     const curIdx = list.indexOf(id)
     if (overIdx !== -1 && overIdx !== curIdx) list = arrayMove(list, curIdx, overIdx)
-    const after = list[list.indexOf(id) + 1] ?? null
+    // Columns stay sorted by priority, so the card's new spot is "above the next card with the same priority".
+    const rank = PRIORITY_RANK[byId.get(id)!.priority]
+    const after = list.slice(list.indexOf(id) + 1).find((x) => PRIORITY_RANK[byId.get(x)!.priority] === rank) ?? null
     moveTask(id, col, after)
   }
 
@@ -154,21 +153,23 @@ function Column({
   onOpenTask: (id: string) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
+  const info = statusInfo(status)
   const [adding, setAdding] = useState<'top' | 'bottom' | null>(null)
 
   return (
     <section
       ref={setNodeRef}
       className={cn(
-        'flex h-full min-w-[260px] flex-1 shrink-0 flex-col rounded-xl bg-column transition-colors',
+        'flex h-full min-w-[260px] flex-1 shrink-0 flex-col overflow-hidden rounded-xl bg-column transition-colors',
         isOver && 'ring-2 ring-ring/30',
       )}
       aria-label={label}
     >
-      <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <span className={cn('size-2 rounded-full', STATUS_DOT[status])} />
+      <div className={cn('h-1 shrink-0', info.bar)} />
+      <header className="flex items-center gap-2 px-3 pt-2.5 pb-2">
+        <span className={cn('size-2 rounded-full', info.dot)} />
         <h2 className="text-sm font-semibold">{label}</h2>
-        <span className="text-xs text-muted-foreground tabular-nums">{ids.length}</span>
+        <span className={cn('rounded-full px-1.5 text-xs font-medium tabular-nums', info.tint, info.text)}>{ids.length}</span>
         <button
           onClick={() => setAdding('top')}
           className="ml-auto cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

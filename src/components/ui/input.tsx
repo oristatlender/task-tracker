@@ -21,7 +21,7 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
 /** A plain <select> styled to match. Native selects are simple and accessible. */
 export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
   ({ className, ...props }, ref) => (
-    <select ref={ref} className={cn(base, 'h-9 cursor-pointer appearance-none bg-[length:16px] bg-[right_8px_center] bg-no-repeat pr-8', className)} style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")` }} {...props} />
+    <select ref={ref} className={cn(base, 'h-9 cursor-pointer appearance-none pr-8', className)} style={{ backgroundRepeat: 'no-repeat', backgroundPosition: 'right 8px center', backgroundSize: '16px', backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")` }} {...props} />
   ),
 )
 Select.displayName = 'Select'

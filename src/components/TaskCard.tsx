@@ -1,4 +1,4 @@
-import { CalendarDays, CheckSquare, Image as ImageIcon, Link2, AlignLeft } from 'lucide-react'
+import { CalendarDays, CheckSquare, Image as ImageIcon, Link2, AlignLeft, MessageSquare, Users } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { Task } from '@/lib/types'
 import { cn, formatDue, isOverdue } from '@/lib/utils'
@@ -28,7 +28,7 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
       <div className="space-y-2 p-3">
         {project && (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="size-2 rounded-full" style={{ background: project.color }} />
+            <span className="text-xs leading-none">{project.emoji}</span>
             <span className="truncate">{project.name}</span>
           </div>
         )}
@@ -49,7 +49,7 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
           </div>
         )}
 
-        {(task.dueDate || task.description || task.links.length > 0 || task.images.length > 0 || task.checklist.length > 0) && (
+        {(task.dueDate || task.description || task.links.length > 0 || task.images.length > 0 || task.checklist.length > 0 || task.comments.length > 0 || task.stakeholders.length > 0) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             {task.dueDate && (
               <span className={cn('flex items-center gap-1', overdue && 'font-medium text-destructive')}>
@@ -68,6 +68,18 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
               <span className="flex items-center gap-1">
                 <Link2 className="size-3.5" />
                 {task.links.length}
+              </span>
+            )}
+            {task.comments.length > 0 && (
+              <span className="flex items-center gap-1" title={`${task.comments.length} comments`}>
+                <MessageSquare className="size-3.5" />
+                {task.comments.length}
+              </span>
+            )}
+            {task.stakeholders.length > 0 && (
+              <span className="flex items-center gap-1" title={task.stakeholders.join(', ')}>
+                <Users className="size-3.5" />
+                {task.stakeholders.length}
               </span>
             )}
             {task.images.length > 0 && (

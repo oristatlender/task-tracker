@@ -3,12 +3,18 @@
   A Project is like an epic; a Task is like a story that can belong to one project.
 */
 
+/*
+  Each status has its own colour. `dot` is the solid colour; `tint` is a soft wash for backgrounds;
+  `text` is readable text in that colour. Tailwind class names, so they work in light and dark mode.
+*/
 export const STATUSES = [
-  { id: 'backlog', label: 'Backlog' },
-  { id: 'not_started', label: 'Not Started' },
-  { id: 'in_progress', label: 'In Progress' },
-  { id: 'completed', label: 'Completed' },
+  { id: 'backlog', label: 'Backlog', dot: 'bg-zinc-400', tint: 'bg-zinc-500/10', text: 'text-zinc-600 dark:text-zinc-300', bar: 'bg-zinc-400' },
+  { id: 'not_started', label: 'Not Started', dot: 'bg-sky-500', tint: 'bg-sky-500/10', text: 'text-sky-700 dark:text-sky-300', bar: 'bg-sky-500' },
+  { id: 'in_progress', label: 'In Progress', dot: 'bg-amber-500', tint: 'bg-amber-500/10', text: 'text-amber-700 dark:text-amber-300', bar: 'bg-amber-500' },
+  { id: 'completed', label: 'Completed', dot: 'bg-emerald-500', tint: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
 ] as const
+
+export const statusInfo = (id: string) => STATUSES.find((s) => s.id === id) ?? STATUSES[0]
 
 export type Status = (typeof STATUSES)[number]['id']
 
@@ -21,6 +27,9 @@ export const PRIORITIES = [
 ] as const
 
 export type Priority = (typeof PRIORITIES)[number]['id']
+
+/** Higher number = more important. Used to sort each column. */
+export const PRIORITY_RANK: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1, none: 0 }
 
 export interface TaskLink {
   id: string
@@ -43,18 +52,29 @@ export interface ChecklistItem {
   done: boolean
 }
 
+export interface TaskComment {
+  id: string
+  text: string
+  createdAt: string
+  editedAt?: string
+}
+
 export interface Task {
   id: string
   title: string
+  /** Formatted text, stored as HTML (bold, lists, etc.). Older tasks may hold plain text. */
   description: string
   status: Status
   projectId: string | null
   priority: Priority
   dueDate: string | null // YYYY-MM-DD
   tags: string[]
+  /** People involved, for your records only (nobody is notified). */
+  stakeholders: string[]
   links: TaskLink[]
   images: TaskImage[]
   checklist: ChecklistItem[]
+  comments: TaskComment[]
   /** Sort order inside a column. Lower numbers appear higher. */
   position: number
   createdAt: string
@@ -65,7 +85,7 @@ export interface Project {
   id: string
   name: string
   description: string
-  color: string
+  emoji: string
   createdAt: string
 }
 
@@ -74,14 +94,4 @@ export interface AppData {
   tasks: Task[]
 }
 
-export const PROJECT_COLORS = [
-  '#64748b',
-  '#ef4444',
-  '#f97316',
-  '#eab308',
-  '#22c55e',
-  '#14b8a6',
-  '#3b82f6',
-  '#8b5cf6',
-  '#ec4899',
-]
+export const DEFAULT_PROJECT_EMOJI = '📁'

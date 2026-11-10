@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FullScreenSpinner } from './Spinner'
 import { useStore } from '@/state/store'
 import { Board } from './Board'
+import { EmojiButton } from './EmojiPicker'
 import { Sidebar } from './Sidebar'
 import { TaskDialog } from './TaskDialog'
 import { Button } from './ui/button'
@@ -14,7 +15,7 @@ const SELECTED_KEY = 'selected-project'
 
 /** The main screen: project list on the left, board on the right. */
 export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
-  const { ready, tasks, projects, createTask, error, clearError } = useStore()
+  const { ready, tasks, projects, createTask, updateProject, error, clearError } = useStore()
   const [selected, setSelected] = useState<string | null>(() => {
     try {
       return localStorage.getItem(SELECTED_KEY)
@@ -80,8 +81,8 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
 
   return (
     <div className="flex h-full">
-      <div className="hidden md:block">
-        <Sidebar selected={project?.id ?? null} onSelect={setSelected} onSignOut={onSignOut} />
+      <div className="hidden h-full md:block">
+        <Sidebar selected={project?.id ?? null} onSelect={setSelected} onSignOut={onSignOut} collapsible />
       </div>
 
       {/* Phone / narrow screens: sidebar slides in */}
@@ -110,7 +111,9 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
           </Button>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              {project && <span className="text-xl leading-none">{project.emoji}</span>}
+              {project && (
+                <EmojiButton value={project.emoji} onChange={(emoji) => updateProject(project.id, { emoji })} className="size-9 text-2xl" label="Change project emoji" />
+              )}
               <h1 className="truncate text-xl font-semibold tracking-tight">{project?.name ?? 'All tasks'}</h1>
             </div>
             {project?.description && <p className="mt-0.5 truncate text-sm text-muted-foreground">{project.description}</p>}

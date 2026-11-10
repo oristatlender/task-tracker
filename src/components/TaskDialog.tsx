@@ -275,7 +275,32 @@ function Checklist({ task, set }: { task: Task; set: Setter }) {
   )
 }
 
+/** Edit a saved link's address and label in place. Enter saves. */
+function LinkEditor({ initial, onSave, onCancel }: { initial: { url: string; label: string }; onSave: (url: string, label: string) => void; onCancel: () => void }) {
+  const [url, setUrl] = useState(initial.url)
+  const [label, setLabel] = useState(initial.label)
+  const save = () => (url.trim() ? onSave(url, label) : onCancel())
+  const onKey = (e: React.KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), save())
+  return (
+    <li className="space-y-2 rounded-md border bg-muted/40 p-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={onKey} placeholder="https://…" aria-label="Link address" className="h-8" />
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={onKey} placeholder="Label (optional)" aria-label="Link label" className="h-8 sm:w-40" />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button size="xs" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="xs" onClick={save} disabled={!url.trim()}>
+          Save
+        </Button>
+      </div>
+    </li>
+  )
+}
+
 function Links({ task, set }: { task: Task; set: Setter }) {
+  const [editing, setEditing] = useState<string | null>(null)
   const [url, setUrl] = useState('')
   const [label, setLabel] = useState('')
   const add = () => {
@@ -289,23 +314,44 @@ function Links({ task, set }: { task: Task; set: Setter }) {
       <SectionTitle icon={<Link2 />}>Links</SectionTitle>
       {task.links.length > 0 && (
         <ul className="space-y-1">
-          {task.links.map((l) => (
-            <li key={l.id} className="group flex items-center gap-2 rounded-md border px-2.5 py-1.5">
-              <Globe className="size-4 shrink-0 text-muted-foreground" />
-              <a href={l.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-baseline gap-2 hover:underline">
-                <span className="truncate text-sm">{l.label || hostOf(l.url)}</span>
-                {l.label && <span className="truncate text-xs text-muted-foreground">{hostOf(l.url)}</span>}
-              </a>
-              <ExternalLink className="size-3.5 text-muted-foreground" />
-              <button
-                onClick={() => set({ links: task.links.filter((x) => x.id !== l.id) })}
-                className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
-                aria-label="Remove link"
-              >
-                <X className="size-3.5" />
-              </button>
-            </li>
-          ))}
+          {task.links.map((l) =>
+            editing === l.id ? (
+              <LinkEditor
+                key={l.id}
+                initial={l}
+                onCancel={() => setEditing(null)}
+                onSave={(url, label) => {
+                  set({ links: task.links.map((x) => (x.id === l.id ? { ...x, url: normalizeUrl(url), label: label.trim() } : x)) })
+                  setEditing(null)
+                }}
+              />
+            ) : (
+              <li key={l.id} className="group flex items-center gap-2 rounded-md border px-2.5 py-1.5">
+                <Globe className="size-4 shrink-0 text-muted-foreground" />
+                <a href={l.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-baseline gap-2 hover:underline" title={l.url}>
+                  <span className="truncate text-sm">{l.label || hostOf(l.url)}</span>
+                  {l.label && <span className="truncate text-xs text-muted-foreground">{hostOf(l.url)}</span>}
+                  <ExternalLink className="size-3 shrink-0 self-center text-muted-foreground" />
+                </a>
+                <button
+                  onClick={() => setEditing(l.id)}
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
+                  aria-label="Edit link"
+                  title="Edit link"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+                <button
+                  onClick={() => set({ links: task.links.filter((x) => x.id !== l.id) })}
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
+                  aria-label="Remove link"
+                  title="Remove link"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">

@@ -15,8 +15,8 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronsLeftRight, ChevronsRightLeft, Plus } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { PRIORITY_RANK, STATUSES, statusInfo, type Status, type Task } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
@@ -46,9 +46,40 @@ const collision: CollisionDetection = (args) => {
   return closestCorners(args)
 }
 
+/*
+  Which columns are folded away into a slim strip. Remembered in this browser
+  (like the sidebar's pinned setting), so the board looks the same next time you open it.
+*/
+const COLLAPSED_KEY = 'collapsed-columns'
+
+function useCollapsedColumns() {
+  const [collapsed, setCollapsed] = useState<Set<Status>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]')
+      return new Set(Array.isArray(saved) ? saved.filter((id) => COLUMN_IDS.has(id)) : [])
+    } catch {
+      return new Set()
+    }
+  })
+  const toggle = useCallback((id: Status) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }, [])
+  return [collapsed, toggle] as const
+}
 
 export function Board({ tasks, projectId, onOpenTask }: { tasks: Task[]; projectId: string | null; onOpenTask: (id: string) => void }) {
   const { moveTask } = useStore()
+  const [collapsed, toggleCollapsed] = useCollapsedColumns()
   const byId = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks])
 
   const columns = useMemo(() => {
@@ -127,7 +158,17 @@ export function Board({ tasks, projectId, onOpenTask }: { tasks: Task[]; project
     >
       <div className="scroll-thin flex h-full gap-3 overflow-x-auto px-4 pb-4 md:px-6">
         {STATUSES.map((s) => (
-          <Column key={s.id} status={s.id} label={s.label} ids={items[s.id]} byId={byId} projectId={projectId} onOpenTask={onOpenTask} />
+          <Column
+            key={s.id}
+            status={s.id}
+            label={s.label}
+            ids={items[s.id]}
+            byId={byId}
+            projectId={projectId}
+            onOpenTask={onOpenTask}
+            collapsed={collapsed.has(s.id)}
+            onToggleCollapsed={() => toggleCollapsed(s.id)}
+          />
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.16,1,0.3,1)' }}>
@@ -144,6 +185,8 @@ function Column({
   byId,
   projectId,
   onOpenTask,
+  collapsed,
+  onToggleCollapsed,
 }: {
   status: Status
   label: string
@@ -151,10 +194,45 @@ function Column({
   byId: Map<string, Task>
   projectId: string | null
   onOpenTask: (id: string) => void
+  collapsed: boolean
+  onToggleCollapsed: () => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   const info = statusInfo(status)
   const [adding, setAdding] = useState<'top' | 'bottom' | null>(null)
+
+  /*
+    Folded column: a slim strip with the name written sideways and the task count.
+    Click anywhere on it to open it back up. You can still drop a card onto it while
+    dragging, which moves the task into that column without unfolding it.
+  */
+  if (collapsed) {
+    return (
+      <section
+        ref={setNodeRef}
+        className={cn(
+          'flex h-full w-11 shrink-0 flex-col overflow-hidden rounded-xl bg-column transition-colors',
+          isOver && 'ring-2 ring-ring/30',
+        )}
+        aria-label={`${label} (collapsed)`}
+      >
+        <div className={cn('h-1 shrink-0', info.bar)} />
+        <button
+          onClick={onToggleCollapsed}
+          className="group flex flex-1 cursor-pointer flex-col items-center gap-2.5 pt-2 pb-3 text-muted-foreground transition-colors hover:bg-accent/60"
+          aria-label={`Expand ${label}`}
+          title={`Expand ${label}`}
+        >
+          <span className="rounded-md p-1 transition-colors group-hover:text-foreground">
+            <ChevronsLeftRight className="size-4" />
+          </span>
+          <span className={cn('rounded-full px-1.5 text-xs font-medium tabular-nums', info.tint, info.text)}>{ids.length}</span>
+          <span className={cn('size-2 shrink-0 rounded-full', info.dot)} />
+          <h2 className="text-sm font-semibold whitespace-nowrap text-foreground [writing-mode:vertical-rl]">{label}</h2>
+        </button>
+      </section>
+    )
+  }
 
   return (
     <section
@@ -170,13 +248,24 @@ function Column({
         <span className={cn('size-2 rounded-full', info.dot)} />
         <h2 className="text-sm font-semibold">{label}</h2>
         <span className={cn('rounded-full px-1.5 text-xs font-medium tabular-nums', info.tint, info.text)}>{ids.length}</span>
-        <button
-          onClick={() => setAdding('top')}
-          className="ml-auto cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          aria-label={`Add task to ${label}`}
-        >
-          <Plus className="size-4" />
-        </button>
+        <div className="ml-auto flex items-center">
+          <button
+            onClick={() => setAdding('top')}
+            className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            aria-label={`Add task to ${label}`}
+            title="Add task"
+          >
+            <Plus className="size-4" />
+          </button>
+          <button
+            onClick={onToggleCollapsed}
+            className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            aria-label={`Collapse ${label}`}
+            title="Collapse column"
+          >
+            <ChevronsRightLeft className="size-4" />
+          </button>
+        </div>
       </header>
 
       <div className="scroll-thin flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">

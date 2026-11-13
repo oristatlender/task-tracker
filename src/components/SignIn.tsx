@@ -1,4 +1,5 @@
-import { LayoutGrid, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { Logo } from './Logo'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button } from './ui/button'
@@ -24,9 +25,7 @@ export function SignIn({ client }: { client: SupabaseClient }) {
     <div className="flex min-h-full items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-xl border bg-card p-6 shadow-sm">
         <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <LayoutGrid className="size-4" />
-          </div>
+          <Logo className="size-7" />
           <h1 className="text-lg font-semibold">Sign in</h1>
         </div>
         <div className="space-y-1.5">

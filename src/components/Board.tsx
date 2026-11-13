@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { FoldHorizontal, Plus, UnfoldHorizontal } from 'lucide-react'
+import { ChevronsLeftRight, ChevronsRightLeft, Plus } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { PRIORITY_RANK, STATUSES, statusInfo, type Status, type Task } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -224,7 +224,7 @@ function Column({
           title={`Expand ${label}`}
         >
           <span className="rounded-md p-1 transition-colors group-hover:text-foreground">
-            <UnfoldHorizontal className="size-4" />
+            <ChevronsLeftRight className="size-4" />
           </span>
           <span className={cn('rounded-full px-1.5 text-xs font-medium tabular-nums', info.tint, info.text)}>{ids.length}</span>
           <span className={cn('size-2 shrink-0 rounded-full', info.dot)} />
@@ -263,7 +263,7 @@ function Column({
             aria-label={`Collapse ${label}`}
             title="Collapse column"
           >
-            <FoldHorizontal className="size-4" />
+            <ChevronsRightLeft className="size-4" />
           </button>
         </div>
       </header>

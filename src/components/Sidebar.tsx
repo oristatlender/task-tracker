@@ -5,12 +5,17 @@ import { STATUSES, type Project, type Status } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { useTheme } from '@/state/theme'
+import { Logo } from './Logo'
 import { ProjectDialog } from './ProjectDialog'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/dropdown'
 
 const PINNED_KEY = 'sidebar-pinned'
 const RAIL = 56 // collapsed width in px
 const FULL = 256 // expanded width in px
+// Motion tuned to feel like Chrome's side panel: a very short pause so a mouse just passing
+// by doesn't trigger it, then a quick slide that starts fast and eases into place.
+const HOVER_DELAY = 50 // ms before the hover peek opens
+const SLIDE = 'duration-150 ease-[cubic-bezier(0.2,0,0,1)]'
 
 /*
   Left-hand list of projects. Picking one filters the board to that project's tasks.
@@ -70,7 +75,7 @@ export function Sidebar({
 
   const onEnter = () => {
     window.clearTimeout(timer.current)
-    if (!peek) timer.current = window.setTimeout(() => setPeek(true), 120)
+    if (!peek) timer.current = window.setTimeout(() => setPeek(true), HOVER_DELAY)
   }
   const onLeave = () => {
     window.clearTimeout(timer.current)
@@ -78,7 +83,7 @@ export function Sidebar({
   }
   const trackMenu = (open: boolean) => setMenusOpen((n) => Math.max(0, n + (open ? 1 : -1)))
   // Labels fade out in the collapsed rail; icons stay put.
-  const fade = cn('transition-opacity duration-150', expanded ? 'opacity-100' : 'pointer-events-none opacity-0')
+  const fade = cn('transition-opacity duration-100', expanded ? 'opacity-100' : 'pointer-events-none opacity-0')
 
   const store = useStore()
   const { projects, tasks, backend } = store
@@ -94,21 +99,20 @@ export function Sidebar({
   }
 
   return (
-    <div className="relative h-full shrink-0 transition-[width] duration-200 ease-out" style={{ width: collapsible && !pinned ? RAIL : FULL }}>
+    <div className={cn('relative h-full shrink-0 transition-[width]', SLIDE)} style={{ width: collapsible && !pinned ? RAIL : FULL }}>
     <nav
       onMouseEnter={collapsible && !pinned ? onEnter : undefined}
       onMouseMove={collapsible && !pinned && !peek ? onEnter : undefined}
       onMouseLeave={collapsible && !pinned ? onLeave : undefined}
       className={cn(
-        'absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r bg-background transition-[width,box-shadow] duration-200 ease-out',
+        'absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r bg-background transition-[width,box-shadow]',
+        SLIDE,
         floating && 'shadow-2xl',
       )}
       style={{ width: expanded ? FULL : RAIL }}
     >
       <div className="flex h-14 w-64 items-center gap-2 px-4">
-        <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <LayoutGrid className="size-3.5" />
-        </div>
+        <Logo />
         <span className={cn('font-semibold', fade)}>Tasks</span>
         <Menu onOpenChange={trackMenu}>
           <MenuTrigger className={cn('ml-auto cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground', fade)} aria-label="Settings">

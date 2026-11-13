@@ -12,9 +12,8 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/dr
 const PINNED_KEY = 'sidebar-pinned'
 const RAIL = 56 // collapsed width in px
 const FULL = 256 // expanded width in px
-// Motion tuned to feel like Chrome's side panel: a very short pause so a mouse just passing
-// by doesn't trigger it, then a quick slide that starts fast and eases into place.
-const HOVER_DELAY = 50 // ms before the hover peek opens
+// Motion tuned to feel like Chrome's side panel: opens the moment the mouse arrives,
+// with a quick slide that starts fast and eases into place.
 const SLIDE = 'duration-150 ease-[cubic-bezier(0.2,0,0,1)]'
 
 /*
@@ -75,7 +74,7 @@ export function Sidebar({
 
   const onEnter = () => {
     window.clearTimeout(timer.current)
-    if (!peek) timer.current = window.setTimeout(() => setPeek(true), HOVER_DELAY)
+    if (!peek) setPeek(true)
   }
   const onLeave = () => {
     window.clearTimeout(timer.current)
@@ -299,7 +298,8 @@ function NavItem({
       onClick={onClick}
       onKeyDown={(e) => e.key === 'Enter' && onClick()}
       className={cn(
-        'group flex cursor-pointer flex-col gap-1.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent',
+        // A little extra room on the right (12px vs 8px) balances the emoji on the left optically.
+        'group flex cursor-pointer flex-col gap-1.5 rounded-md py-1.5 pr-3 pl-2 text-sm transition-colors hover:bg-accent',
         active && 'bg-accent font-medium',
       )}
     >

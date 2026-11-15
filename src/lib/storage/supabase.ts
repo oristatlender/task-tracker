@@ -26,6 +26,7 @@ type TaskRow = {
   project_id: string | null
   priority: Task['priority']
   effort: Task['effort']
+  ai_guess: Task['aiGuess']
   due_date: string | null
   tags: string[]
   stakeholders: string[]
@@ -46,6 +47,7 @@ const toRow = (t: Task): TaskRow => ({
   project_id: t.projectId,
   priority: t.priority,
   effort: t.effort,
+  ai_guess: t.aiGuess,
   due_date: t.dueDate,
   tags: t.tags,
   stakeholders: t.stakeholders,
@@ -66,6 +68,7 @@ const fromRow = (r: TaskRow): Task => ({
   projectId: r.project_id,
   priority: r.priority ?? 'none',
   effort: r.effort ?? null,
+  aiGuess: r.ai_guess ?? null,
   dueDate: r.due_date,
   tags: r.tags ?? [],
   stakeholders: r.stakeholders ?? [],

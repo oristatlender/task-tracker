@@ -1,11 +1,13 @@
 import { effortInfo, type Task } from './types'
+import { effectiveEffort, effectivePriority } from './estimate'
 
 /*
   How Start Here picks a task. No AI: just points added up, so every pick can be explained.
 
   1. Only tasks that are Not Started or In Progress are considered (Backlog is "someday").
   2. A task has to fit in the time you have, judged by its T-shirt size.
-     Tasks without a size are treated as Medium (about 1 hour).
+     Tasks without a size use Claude's guess if there is one (AI estimates), otherwise Medium (about 1 hour).
+     The same goes for priority: a blank priority uses Claude's guess when there is one.
   3. Each task that fits gets points, and the highest total wins.
 */
 
@@ -38,7 +40,7 @@ function daysUntil(date: string, today: Date) {
 }
 
 export function taskMinutes(t: Task) {
-  return effortInfo(t.effort)?.minutes ?? UNSIZED_MINUTES
+  return effortInfo(effectiveEffort(t))?.minutes ?? UNSIZED_MINUTES
 }
 
 /** Score one task. `available` is how many minutes you have. */
@@ -48,7 +50,9 @@ export function scoreTask(t: Task, available: number, now = new Date()): Scored 
   const reasons: { text: string; pts: number }[] = []
   const add = (pts: number, text: string) => pts > 0 && reasons.push({ pts, text })
 
-  add(PRIORITY_POINTS[t.priority], t.priority === 'urgent' ? 'it’s urgent' : `it’s ${t.priority} priority`)
+  const priority = effectivePriority(t)
+  const guessed = priority !== t.priority
+  add(PRIORITY_POINTS[priority], priority === 'urgent' ? `it’s ${guessed ? 'probably ' : ''}urgent` : `it’s ${guessed ? 'probably ' : ''}${priority} priority`)
 
   if (t.dueDate) {
     const d = daysUntil(t.dueDate, today)

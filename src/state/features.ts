@@ -8,6 +8,11 @@ import { useCallback, useSyncExternalStore } from 'react'
 const FEATURES = {
   /** Pick how much time you have and get one task to start with. */
   startHere: { label: 'Start Here', defaultOn: true },
+  /**
+   * Let Claude guess effort and priority for tasks you leave blank. Off by default.
+   * When off, the app makes no AI calls at all.
+   */
+  aiEstimates: { label: 'AI estimates', defaultOn: false },
 } as const
 
 export type Feature = keyof typeof FEATURES
@@ -15,7 +20,8 @@ export type Feature = keyof typeof FEATURES
 const key = (f: Feature) => `feature:${f}`
 const listeners = new Set<() => void>()
 
-function read(f: Feature): boolean {
+/** Is a feature on right now? For code outside React components. */
+export function isFeatureOn(f: Feature): boolean {
   try {
     const v = localStorage.getItem(key(f))
     return v === null ? FEATURES[f].defaultOn : v === 'on'
@@ -30,11 +36,11 @@ export function useFeature(f: Feature) {
       listeners.add(cb)
       return () => listeners.delete(cb)
     },
-    () => read(f),
+    () => isFeatureOn(f),
   )
   const toggle = useCallback(() => {
     try {
-      localStorage.setItem(key(f), read(f) ? 'off' : 'on')
+      localStorage.setItem(key(f), isFeatureOn(f) ? 'off' : 'on')
     } catch {
       /* private mode: can't remember the choice */
     }

@@ -75,6 +75,19 @@ export interface TaskComment {
   editedAt?: string
 }
 
+/**
+  Claude's guess at a task's effort and priority (only when the AI feature is on).
+  A guess is only shown while you haven't set that field yourself; anything you pick always wins.
+  `hash` is a fingerprint of the title + description it was guessing from, so an unchanged task
+  is never sent to Claude twice. A guess you dismiss is set to null but keeps its fingerprint.
+*/
+export interface AiGuess {
+  effort: Effort | null
+  priority: Exclude<Priority, 'none'> | null
+  hash: string
+  at: string
+}
+
 export interface Task {
   id: string
   title: string
@@ -85,6 +98,8 @@ export interface Task {
   priority: Priority
   /** How big the task is (T-shirt size). Empty means "not sized yet". */
   effort: Effort | null
+  /** Claude's guess for effort/priority, if any. See AiGuess. */
+  aiGuess: AiGuess | null
   dueDate: string | null // YYYY-MM-DD
   tags: string[]
   /** People involved, for your records only (nobody is notified). */

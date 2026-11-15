@@ -1,4 +1,4 @@
-import { Clock, Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
+import { Clock, Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Sparkles, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { exportBackup, readBackup } from '@/lib/backup'
 import { STATUSES, type Project, type Status } from '@/lib/types'
@@ -89,6 +89,7 @@ export function Sidebar({
   const { projects, tasks, backend } = store
   const { theme, toggle } = useTheme()
   const startHere = useFeature('startHere')
+  const aiEstimates = useFeature('aiEstimates')
   const [editing, setEditing] = useState<Project | 'new' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -129,6 +130,18 @@ export function Sidebar({
                 {startHere.on ? 'On' : 'Off'}
               </span>
             </MenuItem>
+            {/* AI estimates need the hosted database (they run on a Supabase server function). */}
+            {backend.kind === 'supabase' && (
+              <MenuItem
+                onSelect={(e) => (e.preventDefault(), aiEstimates.toggle())}
+                title="Try-out feature: Claude guesses effort and priority for tasks you leave blank. When off, the app makes no AI calls."
+              >
+                <Sparkles /> {aiEstimates.label}
+                <span className={cn('ml-auto rounded px-1.5 text-[11px] font-medium', aiEstimates.on ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground')}>
+                  {aiEstimates.on ? 'On' : 'Off'}
+                </span>
+              </MenuItem>
+            )}
             <MenuSeparator />
             <MenuItem onSelect={() => exportBackup(projects, tasks)}>
               <Download /> Download backup

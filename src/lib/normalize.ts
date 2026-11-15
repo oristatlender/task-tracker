@@ -7,6 +7,7 @@ export function normalize(d: AppData): AppData {
     tasks: d.tasks.map((t) => ({
       ...t,
       effort: t.effort ?? null,
+      aiGuess: t.aiGuess ?? null,
       tags: t.tags ?? [],
       stakeholders: t.stakeholders ?? [],
       links: t.links ?? [],

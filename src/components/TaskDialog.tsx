@@ -1,4 +1,4 @@
-import { Check, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, ExternalLink, Sparkles, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { EFFORTS, PRIORITIES, STATUSES, statusInfo, type Task, type TaskComment } from '@/lib/types'
 import { cn, hostOf, newId, normalizeUrl } from '@/lib/utils'
@@ -8,6 +8,8 @@ import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Label, Select, Textarea } from './ui/input'
 import { RichTextEditor } from './RichText'
 import { useFeature } from '@/state/features'
+import { effortGuess, priorityGuess } from '@/lib/estimate'
+import { PriorityIcon } from './PriorityIcon'
 
 /*
   The full task view. Everything saves as you go: text fields save when you click away,
@@ -34,6 +36,11 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const [title, setTitle] = useState(task.title)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const startHere = useFeature('startHere')
+  useFeature('aiEstimates') // re-draw when AI estimates are switched on or off
+  const guessedPriority = priorityGuess(task)
+  const guessedEffort = effortGuess(task)
+  // Dismissing keeps the fingerprint, so the same text isn't sent to Claude again.
+  const dismiss = (field: 'effort' | 'priority') => task.aiGuess && set({ aiGuess: { ...task.aiGuess, [field]: null } })
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -94,6 +101,12 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
                 </option>
               ))}
             </Select>
+            {guessedPriority && (
+              <GuessRow onUse={() => set({ priority: guessedPriority })} onDismiss={() => dismiss('priority')}>
+                <PriorityIcon priority={guessedPriority} className="size-3.5" />
+                {PRIORITIES.find((p) => p.id === guessedPriority)?.label}
+              </GuessRow>
+            )}
           </Field>
           {startHere.on && (
             <Field label="Effort">
@@ -105,6 +118,11 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
                   </option>
                 ))}
               </Select>
+              {guessedEffort && (
+                <GuessRow onUse={() => set({ effort: guessedEffort })} onDismiss={() => dismiss('effort')}>
+                  <span title={EFFORTS.find((x) => x.id === guessedEffort)?.hint}>{EFFORTS.find((x) => x.id === guessedEffort)?.label}</span>
+                </GuessRow>
+              )}
             </Field>
           )}
           <Field label="Due date">
@@ -161,6 +179,24 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
           Done
         </Button>
       </footer>
+    </div>
+  )
+}
+
+/** "Claude guesses: High  [Use]  [x]". Picking a value in the dropdown above also replaces the guess. */
+function GuessRow({ children, onUse, onDismiss }: { children: React.ReactNode; onUse: () => void; onDismiss: () => void }) {
+  return (
+    <div className="flex items-center gap-1 rounded-md border border-dashed px-2 py-1 text-xs text-muted-foreground">
+      <Sparkles className="size-3 shrink-0" aria-hidden />
+      <span className="flex min-w-0 flex-1 items-center gap-1 truncate" title="Claude’s guess from the title and description">
+        Guess: {children}
+      </span>
+      <button type="button" onClick={onUse} className="cursor-pointer rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-accent">
+        Use
+      </button>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss guess" className="cursor-pointer rounded p-0.5 hover:bg-accent hover:text-foreground">
+        <X className="size-3" />
+      </button>
     </div>
   )
 }

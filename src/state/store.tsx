@@ -4,6 +4,8 @@ import type { AppData, Project, Status, Task, TaskImage } from '@/lib/types'
 import { DEFAULT_PROJECT_EMOJI, PRIORITY_RANK } from '@/lib/types'
 import { normalize } from '@/lib/normalize'
 import { newId, now } from '@/lib/utils'
+import { fingerprint, hasBlanks, requestEstimate } from '@/lib/estimate'
+import { isFeatureOn } from './features'
 
 /*
   The "store" is the app's single source of truth while it runs.
@@ -66,6 +68,55 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
     p.catch((e: Error) => setError(`Couldn't save: ${e.message}`))
   }, [])
 
+  // The latest save for each task, so an AI estimate can wait until the database has the new text.
+  const pendingSaves = useRef(new Map<string, Promise<unknown>>())
+  const saveTask = useCallback(
+    (task: Task) => {
+      const p = backend.saveTask(task)
+      pendingSaves.current.set(task.id, p)
+      save(p)
+    },
+    [backend, save],
+  )
+
+  /*
+    AI estimates (only when that feature is switched on and you're using Supabase).
+    After a task is saved with a blank effort or priority, wait 2 seconds for things to settle,
+    then ask for a guess, but only if the title or description changed since the last guess.
+    Each save restarts the wait, so a burst of edits leads to at most one request.
+  */
+  const estimateTimers = useRef(new Map<string, number>())
+  const scheduleEstimate = useCallback(
+    (task: Task) => {
+      if (backend.kind !== 'supabase' || !isFeatureOn('aiEstimates') || !hasBlanks(task)) return
+      const id = task.id
+      window.clearTimeout(estimateTimers.current.get(id))
+      estimateTimers.current.set(
+        id,
+        window.setTimeout(async () => {
+          estimateTimers.current.delete(id)
+          const current = tasksRef.current.find((t) => t.id === id)
+          if (!current || !hasBlanks(current) || !isFeatureOn('aiEstimates')) return
+          const hash = await fingerprint(current.title, current.description)
+          if (current.aiGuess?.hash === hash) return
+          await pendingSaves.current.get(id)?.catch(() => {})
+          const guess = await requestEstimate(id)
+          if (!guess) return
+          const latest = tasksRef.current.find((t) => t.id === id)
+          if (!latest || latest.aiGuess?.hash === guess.hash) return
+          // If the text changed while we waited, this guess is stale; a fresh one is already scheduled.
+          if ((await fingerprint(latest.title, latest.description)) !== guess.hash) return
+          // A guess isn't your edit, so "Updated" doesn't change.
+          const next = { ...latest, aiGuess: guess }
+          tasksRef.current = tasksRef.current.map((t) => (t.id === id ? next : t))
+          setTasks((ts) => ts.map((t) => (t.id === id ? next : t)))
+          saveTask(next)
+        }, 2000),
+      )
+    },
+    [backend, saveTask],
+  )
+
   const createTask = useCallback<Store['createTask']>(
     (fields, placement = 'top') => {
       const status = fields.status ?? 'backlog'
@@ -76,6 +127,7 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
         projectId: null,
         priority: 'none',
         effort: null,
+        aiGuess: null,
         dueDate: null,
         tags: [],
         stakeholders: [],
@@ -92,10 +144,11 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
       }
       tasksRef.current = [...tasksRef.current, task]
       setTasks((ts) => [...ts, task])
-      save(backend.saveTask(task))
+      saveTask(task)
+      scheduleEstimate(task)
       return task
     },
-    [backend, save],
+    [saveTask, scheduleEstimate],
   )
 
   const updateTask = useCallback<Store['updateTask']>(
@@ -103,10 +156,12 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
       const current = tasksRef.current.find((t) => t.id === id)
       if (!current) return
       const next = { ...current, ...patch, updatedAt: now() }
+      tasksRef.current = tasksRef.current.map((t) => (t.id === id ? next : t))
       setTasks((ts) => ts.map((t) => (t.id === id ? next : t)))
-      save(backend.saveTask(next))
+      saveTask(next)
+      scheduleEstimate(next)
     },
-    [backend, save],
+    [saveTask, scheduleEstimate],
   )
 
   /**
@@ -132,9 +187,9 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
       if (moving.status === status && moving.position === position) return
       const updated = { ...moving, status, position, updatedAt: now() }
       setTasks((ts) => ts.map((t) => (t.id === id ? updated : t)))
-      save(backend.saveTask(updated))
+      saveTask(updated)
     },
-    [backend, save],
+    [saveTask],
   )
 
   const deleteTask = useCallback<Store['deleteTask']>(

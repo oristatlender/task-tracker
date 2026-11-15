@@ -6,16 +6,21 @@ import { useStore } from '@/state/store'
 import { PriorityIcon } from './PriorityIcon'
 import { EffortBadge } from './EffortBadge'
 import { useFeature } from '@/state/features'
+import { PriorityGuess } from './PriorityGuess'
+import { effortGuess, priorityGuess } from '@/lib/estimate'
 
 /** One card on the board. Only shows a summary; click it to see everything. */
 export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
-  const { projects } = useStore()
+  const { projects, updateTask } = useStore()
   const project = projects.find((p) => p.id === task.projectId)
   const cover = task.images[0]?.url
   const done = task.checklist.filter((c) => c.done).length
   const completed = task.status === 'completed'
   const overdue = task.dueDate && !completed && isOverdue(task.dueDate)
-  const showEffort = useFeature('startHere').on && !!task.effort
+  useFeature('aiEstimates') // re-draw when AI estimates are switched on or off
+  const guessedEffort = effortGuess(task)
+  const guessedPriority = priorityGuess(task)
+  const showEffort = useFeature('startHere').on && !!(task.effort || guessedEffort)
 
   return (
     <motion.article
@@ -40,6 +45,7 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
             {task.title}
           </h3>
           <PriorityIcon priority={task.priority} className="mt-0.5" />
+          {guessedPriority && <PriorityGuess guess={guessedPriority} onConfirm={() => updateTask(task.id, { priority: guessedPriority })} />}
         </div>
 
         {task.tags.length > 0 && (
@@ -54,7 +60,14 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
 
         {(showEffort || task.dueDate || task.description || task.links.length > 0 || task.images.length > 0 || task.checklist.length > 0 || task.comments.length > 0 || task.stakeholders.length > 0) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {showEffort && <EffortBadge effort={task.effort} className={cn(completed && 'opacity-60')} />}
+            {showEffort && (
+              <EffortBadge
+                effort={task.effort}
+                guess={guessedEffort}
+                onConfirm={guessedEffort ? () => updateTask(task.id, { effort: guessedEffort }) : undefined}
+                className={cn(completed && 'opacity-60')}
+              />
+            )}
             {task.dueDate && (
               <span className={cn('flex items-center gap-1', overdue && 'font-medium text-destructive')}>
                 <CalendarDays className="size-3.5" />

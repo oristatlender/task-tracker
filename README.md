@@ -92,3 +92,16 @@ src/
   lib/types.ts            what a Task and a Project contain
 supabase/schema.sql       database setup script
 ```
+
+## AI estimates (optional, off by default)
+
+When switched on (sidebar ⋯ menu → **AI estimates**), saving a task with a blank effort or priority asks
+Claude Haiku for a guess. Guesses show faded with a `~` (like `~M`); one click confirms one, and anything
+you set yourself always wins. With the switch off, the app makes no AI calls.
+
+The Anthropic API key lives only on Supabase, in the `estimate-task` Edge Function
+(`supabase/functions/estimate-task/index.ts`). The browser never sees it. That function requires sign-in,
+only reads tasks you own, skips tasks whose text hasn't changed, and enforces per-person and overall
+daily limits (see the comment at the top of the file). Setup: run `supabase/migrations/004_ai_estimates.sql`,
+deploy the function, and add an `ANTHROPIC_API_KEY` secret. Removing that secret switches the feature off
+for everyone.

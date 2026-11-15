@@ -3,8 +3,10 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { joinReasons, recommend, TIME_OPTIONS, type Scored } from '@/lib/recommend'
 import { effortInfo, PRIORITIES, statusInfo, type Task } from '@/lib/types'
+import { effectiveEffort, effortGuess, priorityGuess } from '@/lib/estimate'
 import { cn, formatDue, isOverdue } from '@/lib/utils'
 import { useStore } from '@/state/store'
+import { useFeature } from '@/state/features'
 import { htmlToText } from './RichText'
 import { EffortBadge } from './EffortBadge'
 import { Button } from './ui/button'
@@ -18,7 +20,9 @@ export function StartHere({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (i
   const [minutes, setMinutes] = useState<number | null>(null)
   const [skip, setSkip] = useState(0)
 
-  const rec = useMemo(() => (minutes ? recommend(tasks, minutes) : null), [tasks, minutes])
+  const ai = useFeature('aiEstimates').on // guesses only count while AI estimates are on
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `ai` changes what recommend() returns
+  const rec = useMemo(() => (minutes ? recommend(tasks, minutes) : null), [tasks, minutes, ai])
   const pick = rec?.ranked.length ? rec.ranked[skip % rec.ranked.length] : null
   const others = rec && pick ? rec.ranked.filter((s) => s !== pick).slice(0, 2) : []
   const label = TIME_OPTIONS.find((o) => o.minutes === minutes)?.label
@@ -118,7 +122,7 @@ export function StartHere({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (i
                     <ul className="space-y-1">
                       {others.map((o) => (
                         <li key={o.task.id} className="flex items-center gap-1.5">
-                          <EffortBadge effort={o.task.effort} />
+                          <EffortBadge effort={o.task.effort} guess={effortGuess(o.task)} />
                           <button className="min-w-0 cursor-pointer truncate text-left hover:text-foreground hover:underline" onClick={() => onOpenTask(o.task.id)}>
                             {o.task.title}
                           </button>
@@ -138,8 +142,9 @@ export function StartHere({ tasks, onOpenTask }: { tasks: Task[]; onOpenTask: (i
 }
 
 function sizeText(t: Task) {
-  const e = effortInfo(t.effort)
-  return e ? `${e.label} (${e.hint})` : 'not sized yet (counted as about 1 hour)'
+  const e = effortInfo(effectiveEffort(t))
+  if (!e) return 'not sized yet (counted as about 1 hour)'
+  return `${e.label} (${e.hint}${t.effort ? '' : ', Claude’s guess'})`
 }
 
 function Pick({
@@ -163,7 +168,8 @@ function Pick({
   const status = statusInfo(t.status)
   const desc = htmlToText(t.description)
   const why = s.reasons.length ? joinReasons(s.reasons.slice(0, 3)) : 'it fits your time, and nothing else stands out'
-  const priority = PRIORITIES.find((p) => p.id === t.priority)
+  const guessedPriority = priorityGuess(t)
+  const priority = PRIORITIES.find((p) => p.id === (guessedPriority ?? t.priority))
 
   return (
     <motion.div
@@ -185,7 +191,7 @@ function Pick({
       {desc && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{desc}</p>}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-        <EffortBadge effort={t.effort} withHint />
+        <EffortBadge effort={t.effort} guess={effortGuess(t)} withHint />
         <span className={cn('flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium', status.tint, status.text)}>
           <span className={cn('size-1.5 rounded-full', status.dot)} />
           {status.label}
@@ -196,11 +202,16 @@ function Pick({
           </span>
         )}
         {t.priority !== 'none' && <span className="rounded-md bg-secondary px-1.5 py-0.5">{priority?.label} priority</span>}
+        {guessedPriority && (
+          <span className="rounded-md border border-dashed px-1.5 py-0.5 text-muted-foreground" title="Claude’s guess">
+            ~{priority?.label} priority
+          </span>
+        )}
       </div>
 
       <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
         <span className="font-medium text-foreground">Why:</span> it fits in {label.toLowerCase()}, and {why}.
-        {!t.effort && ' Give it a size for better picks.'}
+        {!effectiveEffort(t) && ' Give it a size for better picks.'}
       </p>
 
       <div className="mt-3 flex flex-wrap gap-2">

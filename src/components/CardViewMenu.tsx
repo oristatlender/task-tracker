@@ -1,13 +1,17 @@
 import * as M from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronDown, Rows2 } from 'lucide-react'
-import { CARD_FIELDS, CARD_PRESETS, useCardView, type CardView } from '@/state/cardView'
+import { Check, ChevronDown, ChevronRight, Rows2 } from 'lucide-react'
+import { CARD_FIELDS, CARD_PRESETS, useCardView } from '@/state/cardView'
 import { cn } from '@/lib/utils'
 
-/** The "Cards" dropdown next to search: choose how much each card on the board shows. */
+const item = 'flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent'
+
+/*
+  The "Cards" dropdown next to search: choose how much each card on the board shows.
+  Custom opens a second menu to the side (on hover, or tap) where you tick exactly which fields to show.
+*/
 export function CardViewMenu() {
   const { view, custom, setView, toggleCustomField } = useCardView()
   const current = view === 'custom' ? 'Custom' : CARD_PRESETS.find((p) => p.id === view)!.label
-  const options: { id: CardView; label: string; hint: string }[] = [...CARD_PRESETS, { id: 'custom', label: 'Custom', hint: 'Pick exactly what to show' }]
 
   return (
     <M.Root>
@@ -23,63 +27,62 @@ export function CardViewMenu() {
         </button>
       </M.Trigger>
       <M.Portal>
-        <M.Content
-          align="end"
-          sideOffset={4}
-          className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
-        >
+        <M.Content align="end" sideOffset={4} className="z-50 w-60 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg">
           <M.Label className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Show on cards</M.Label>
-          <M.RadioGroup value={view} onValueChange={(v) => setView(v as CardView)}>
-            {options.map((o) => (
-              <M.RadioItem
-                key={o.id}
-                value={o.id}
-                // Picking Custom keeps the menu open so you can tick fields straight away.
-                onSelect={o.id === 'custom' ? (e) => e.preventDefault() : undefined}
-                className={cn(
-                  'flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent',
-                  o.id === 'custom' && 'mt-1 border-t pt-2',
-                )}
-              >
-                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
-                  <M.ItemIndicator>
-                    <Check className="size-4" />
-                  </M.ItemIndicator>
-                </span>
-                <span>
-                  <span className="block font-medium">{o.label}</span>
-                  <span className="block text-xs text-muted-foreground">{o.hint}</span>
-                </span>
-              </M.RadioItem>
-            ))}
-          </M.RadioGroup>
-
-          {view === 'custom' && (
-            <div className="pb-1 pl-4">
-              <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-                <Box on muted />
-                Title
-                <span className="ml-auto text-[11px]">Always shown</span>
-              </div>
-              {CARD_FIELDS.map((f) => (
-                <M.CheckboxItem
-                  key={f.id}
-                  checked={custom.includes(f.id)}
-                  onCheckedChange={() => toggleCustomField(f.id)}
-                  onSelect={(e) => e.preventDefault()}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-accent"
-                >
-                  <Box on={custom.includes(f.id)} />
-                  {f.label}
-                </M.CheckboxItem>
-              ))}
-              <p className="px-2 pt-1 text-[11px] leading-snug text-muted-foreground">Your Custom picks are saved for next time.</p>
-            </div>
-          )}
+          {CARD_PRESETS.map((p) => (
+            <M.Item key={p.id} onSelect={() => setView(p.id)} className={item}>
+              <Tick on={view === p.id} />
+              <span>
+                <span className="block font-medium">{p.label}</span>
+                <span className="block text-xs text-muted-foreground">{p.hint}</span>
+              </span>
+            </M.Item>
+          ))}
+          <M.Separator className="-mx-1 my-1 h-px bg-border" />
+          <M.Sub>
+            <M.SubTrigger onClick={() => setView('custom')} className={cn(item, 'data-[state=open]:bg-accent')}>
+              <Tick on={view === 'custom'} />
+              <span className="flex-1">
+                <span className="block font-medium">Custom</span>
+                <span className="block text-xs text-muted-foreground">Pick exactly what to show</span>
+              </span>
+              <ChevronRight className="size-4 self-center text-muted-foreground" />
+            </M.SubTrigger>
+            <M.Portal>
+              <M.SubContent sideOffset={6} alignOffset={-5} collisionPadding={8} className="z-50 w-56 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg">
+                <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
+                  <Box on muted />
+                  Title
+                  <span className="ml-auto text-[11px]">Always shown</span>
+                </div>
+                {CARD_FIELDS.map((f) => (
+                  <M.CheckboxItem
+                    key={f.id}
+                    checked={custom.includes(f.id)}
+                    onCheckedChange={() => {
+                      toggleCustomField(f.id)
+                      // Ticking a field switches the board to Custom, so you see the change straight away.
+                      if (view !== 'custom') setView('custom')
+                    }}
+                    onSelect={(e) => e.preventDefault()}
+                    className={cn(item, 'items-center')}
+                  >
+                    <Box on={custom.includes(f.id)} />
+                    {f.label}
+                  </M.CheckboxItem>
+                ))}
+                <p className="px-2 pt-1 pb-1 text-[11px] leading-snug text-muted-foreground">Your picks are saved for next time.</p>
+              </M.SubContent>
+            </M.Portal>
+          </M.Sub>
         </M.Content>
       </M.Portal>
     </M.Root>
   )
+}
+
+function Tick({ on }: { on: boolean }) {
+  return <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">{on && <Check className="size-4" />}</span>
 }
 
 function Box({ on, muted }: { on: boolean; muted?: boolean }) {

@@ -48,7 +48,7 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
       <div className={cn(compact ? 'space-y-0.5 px-3 py-2' : 'space-y-2 p-3')}>
         {project && has('project') && (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="text-xs leading-none">{project.emoji}</span>
+            {!compact && <span className="text-xs leading-none">{project.emoji}</span>}
             <span className="truncate">{project.name}</span>
           </div>
         )}
@@ -59,7 +59,7 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
           {compact && <PriorityTag priority={task.priority} />}
         </div>
 
-        {notes && <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{notes}</p>}
+        {notes && <p className="-mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{notes}</p>}
 
         {has('tags') && task.tags.length > 0 && (
           <div className="flex flex-wrap gap-1">

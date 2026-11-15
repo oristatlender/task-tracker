@@ -4,6 +4,8 @@ import type { Task } from '@/lib/types'
 import { cn, formatDue, isOverdue } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { PriorityIcon } from './PriorityIcon'
+import { EffortBadge } from './EffortBadge'
+import { useFeature } from '@/state/features'
 
 /** One card on the board. Only shows a summary; click it to see everything. */
 export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
@@ -13,6 +15,7 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
   const done = task.checklist.filter((c) => c.done).length
   const completed = task.status === 'completed'
   const overdue = task.dueDate && !completed && isOverdue(task.dueDate)
+  const showEffort = useFeature('startHere').on && !!task.effort
 
   return (
     <motion.article
@@ -49,8 +52,9 @@ export function TaskCard({ task, overlay }: { task: Task; overlay?: boolean }) {
           </div>
         )}
 
-        {(task.dueDate || task.description || task.links.length > 0 || task.images.length > 0 || task.checklist.length > 0 || task.comments.length > 0 || task.stakeholders.length > 0) && (
+        {(showEffort || task.dueDate || task.description || task.links.length > 0 || task.images.length > 0 || task.checklist.length > 0 || task.comments.length > 0 || task.stakeholders.length > 0) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {showEffort && <EffortBadge effort={task.effort} className={cn(completed && 'opacity-60')} />}
             {task.dueDate && (
               <span className={cn('flex items-center gap-1', overdue && 'font-medium text-destructive')}>
                 <CalendarDays className="size-3.5" />

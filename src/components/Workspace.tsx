@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FullScreenSpinner } from './Spinner'
 import { useStore } from '@/state/store'
 import { Board } from './Board'
+import { CardViewMenu } from './CardViewMenu'
 import { EmojiButton } from './EmojiPicker'
 import { Sidebar } from './Sidebar'
 import { StartHere } from './StartHere'
@@ -147,6 +148,7 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
               </div>
             )}
           </div>
+          <CardViewMenu />
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-9 pl-8" />

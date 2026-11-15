@@ -300,12 +300,27 @@ function TaskEditor({ task, onClose, canNavigate }: { task: Task; onClose: () =>
           </Button>
         )}
         {/* Centred under the window, between Delete and Done. */}
-        <span className="hidden text-center text-xs text-muted-foreground sm:inline">{canNavigate && !confirmDelete && 'Tip: use ← → to switch tasks'}</span>
+        <span className="hidden items-center justify-center gap-1 text-xs text-muted-foreground sm:flex">
+          {canNavigate && !confirmDelete && (
+            <>
+              Tip: use <Key>←</Key> <Key>→</Key> to switch tasks
+            </>
+          )}
+        </span>
         <Button size="sm" className="col-start-3 justify-self-end" onClick={onClose}>
           Done
         </Button>
       </footer>
     </div>
+  )
+}
+
+/** A little drawing of a keyboard key, like the ones on your keyboard. */
+function Key({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="inline-flex size-5 items-center justify-center rounded-[5px] border border-border bg-background font-sans text-[11px] leading-none text-foreground/70 shadow-[0_1px_0_0] shadow-border">
+      {children}
+    </kbd>
   )
 }
 

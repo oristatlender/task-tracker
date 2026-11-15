@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, CircleCheck, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, CircleCheck, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EFFORTS, PRIORITIES, STATUSES, statusInfo, type Status, type Task, type TaskComment } from '@/lib/types'
 import { cn, hostOf, newId, normalizeUrl } from '@/lib/utils'
@@ -110,31 +110,7 @@ export function TaskDialog({
             content.focus()
           }}
         >
-          <header className="flex items-center gap-3 border-b py-2.5 pr-12 pl-5">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={toggleComplete}
-              title={done ? 'Completed. Click to reopen' : 'Mark complete and go to the next task'}
-              className={cn(done && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200')}
-            >
-              <CircleCheck /> {done ? 'Completed' : 'Mark complete'}
-            </Button>
-            {order.length > 1 && (
-              <div className="ml-auto flex items-center gap-0.5 text-xs text-muted-foreground">
-                <Button variant="ghost" size="icon-sm" disabled={!prev} onClick={() => prev && onNavigate(prev.id)} title="Previous task (←)" aria-label="Previous task">
-                  <ChevronLeft />
-                </Button>
-                <span className="min-w-14 text-center tabular-nums">
-                  {index + 1} of {order.length}
-                </span>
-                <Button variant="ghost" size="icon-sm" disabled={!next} onClick={() => next && onNavigate(next.id)} title="Next task (→)" aria-label="Next task">
-                  <ChevronRight />
-                </Button>
-              </div>
-            )}
-          </header>
-          <TaskEditor key={task.id} task={task} onClose={onClose} canNavigate={order.length > 1} />
+          <TaskEditor key={task.id} task={task} onClose={onClose} canNavigate={order.length > 1} done={done} onToggleComplete={toggleComplete} />
           {justCompleted && (
             <CompletedNote item={justCompleted} onUndo={onUndoComplete} onDismiss={onDismissComplete} className="absolute bottom-16 left-1/2 -translate-x-1/2" />
           )}
@@ -169,7 +145,19 @@ export function CompletedNote({ item, onUndo, onDismiss, className }: { item: Ju
   )
 }
 
-function TaskEditor({ task, onClose, canNavigate }: { task: Task; onClose: () => void; canNavigate: boolean }) {
+function TaskEditor({
+  task,
+  onClose,
+  canNavigate,
+  done,
+  onToggleComplete,
+}: {
+  task: Task
+  onClose: () => void
+  canNavigate: boolean
+  done: boolean
+  onToggleComplete: () => void
+}) {
   const { updateTask, deleteTask, projects, tasks } = useStore()
   const allStakeholders = [...new Set(tasks.flatMap((t) => t.stakeholders))].sort((a, b) => a.localeCompare(b))
   const set = (patch: Partial<Task>) => updateTask(task.id, patch)
@@ -307,9 +295,20 @@ function TaskEditor({ task, onClose, canNavigate }: { task: Task; onClose: () =>
             </>
           )}
         </span>
-        <Button size="sm" className="col-start-3 justify-self-end" onClick={onClose}>
-          Done
-        </Button>
+        <div className="col-start-3 flex items-center gap-2 justify-self-end">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onToggleComplete}
+            title={done ? 'Completed. Click to reopen' : 'Mark complete and go to the next task'}
+            className={cn(done && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200')}
+          >
+            <CircleCheck /> {done ? 'Completed' : 'Mark complete'}
+          </Button>
+          <Button size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
       </footer>
     </div>
   )

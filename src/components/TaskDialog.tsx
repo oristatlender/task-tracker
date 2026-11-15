@@ -268,7 +268,11 @@ function Checklist({ task, set }: { task: Task; set: Setter }) {
             >
               {item.done && <Check className="size-3" strokeWidth={3} />}
             </button>
-            <span className={cn('flex-1 text-sm', item.done && 'text-muted-foreground line-through')}>{item.text}</span>
+            <ChecklistItemText
+              text={item.text}
+              done={item.done}
+              onSave={(next) => set({ checklist: items.map((i) => (i.id === item.id ? { ...i, text: next } : i)) })}
+            />
             <button
               onClick={() => set({ checklist: items.filter((i) => i.id !== item.id) })}
               className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100"
@@ -286,6 +290,62 @@ function Checklist({ task, set }: { task: Task; set: Setter }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+/*
+  One checklist item's text. Tap it and it turns into a text box right where it sits.
+  Enter or clicking away saves; Escape puts the old text back. If you clear the text
+  completely, we keep the old text rather than leave a blank item (use the X to delete).
+*/
+function ChecklistItemText({ text, done, onSave }: { text: string; done: boolean; onSave: (text: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(text)
+  const cancelled = useRef(false)
+  const start = () => {
+    cancelled.current = false
+    setDraft(text)
+    setEditing(true)
+  }
+  const finish = () => {
+    setEditing(false)
+    if (cancelled.current) return
+    const next = draft.trim()
+    if (next && next !== text) onSave(next)
+  }
+  if (editing)
+    return (
+      <input
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={finish}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          } else if (e.key === 'Escape') {
+            cancelled.current = true
+            e.currentTarget.blur()
+          }
+        }}
+        data-escape-cancels
+        aria-label="Edit checklist item"
+        className="-my-0.5 min-w-0 flex-1 rounded-sm bg-background px-1 py-0.5 -mx-1 text-sm outline-none ring-1 ring-ring"
+      />
+    )
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={start}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), start())}
+      title="Click to edit"
+      className={cn('flex-1 cursor-text text-sm', done && 'text-muted-foreground line-through')}
+    >
+      {text}
+    </span>
   )
 }
 

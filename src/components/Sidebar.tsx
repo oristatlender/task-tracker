@@ -93,10 +93,6 @@ export function Sidebar({
   const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const stats = (pid: string | null) => {
-    const list = pid ? tasks.filter((t) => t.projectId === pid) : tasks
-    return { total: list.length, done: list.filter((t) => t.status === 'completed').length }
-  }
 
   return (
     <div className={cn('relative h-full shrink-0 transition-[width]', SLIDE)} style={{ width: collapsible && !pinned ? RAIL : FULL }}>
@@ -175,7 +171,7 @@ export function Sidebar({
       </div>
 
       <div className={cn('scroll-thin w-64 flex-1 space-y-0.5 overflow-x-hidden px-2', expanded ? 'overflow-y-auto' : 'overflow-y-hidden')}>
-        <NavItem active={selected === null} onClick={() => onSelect(null)} label="All tasks" fade={fade} {...stats(null)} />
+        <NavItem active={selected === null} onClick={() => onSelect(null)} label="All tasks" fade={fade} />
 
         <div className="relative flex items-center justify-between px-2 pt-5 pb-1">
           {/* In the collapsed rail, a short line stands in for the "Projects" heading. */}
@@ -207,7 +203,6 @@ export function Sidebar({
             label={p.name}
             emoji={p.emoji}
             fade={fade}
-            {...stats(p.id)}
             menu={
               <Menu onOpenChange={trackMenu}>
                 <MenuTrigger
@@ -281,8 +276,6 @@ function NavItem({
   onClick,
   label,
   emoji,
-  total,
-  done,
   menu,
   fade,
 }: {
@@ -291,8 +284,6 @@ function NavItem({
   onClick: () => void
   label: string
   emoji?: string
-  total: number
-  done: number
   menu?: React.ReactNode
 }) {
   return (
@@ -312,12 +303,7 @@ function NavItem({
         {emoji ?? <LayoutGrid className="size-4 text-muted-foreground" />}
       </span>
       <span className={cn('flex-1 truncate', fade)}>{label}</span>
-      <span className={cn('flex items-center gap-2', fade)}>
-        {menu}
-        <span className="text-xs font-normal text-muted-foreground tabular-nums">
-          {done}/{total}
-        </span>
-      </span>
+      {menu && <span className={cn('flex items-center', fade)}>{menu}</span>}
     </div>
   )
 }

@@ -13,17 +13,20 @@ export function DialogContent({
   className,
   title,
   hideClose,
+  onOpenAutoFocus,
 }: {
   children: ReactNode
   className?: string
   title: string
   hideClose?: boolean
+  onOpenAutoFocus?: (e: Event) => void
 }) {
   return (
     <D.Portal>
       <D.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-[fade-in_150ms_ease-out]" />
       <D.Content
         aria-describedby={undefined}
+        onOpenAutoFocus={onOpenAutoFocus}
         // Inside an inline editor, Escape should just cancel the edit, not close the whole window.
         onEscapeKeyDown={(e) => {
           if ((e.target as HTMLElement | null)?.closest?.('[data-escape-cancels]')) e.preventDefault()

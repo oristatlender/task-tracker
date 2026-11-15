@@ -17,6 +17,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { ChevronsLeftRight, ChevronsRightLeft, Plus } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
+import { byPriorityThenPosition, COLLAPSED_KEY, loadCollapsedColumns } from '@/lib/order'
 import { PRIORITY_RANK, STATUSES, statusInfo, type Status, type Task } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
@@ -50,17 +51,8 @@ const collision: CollisionDetection = (args) => {
   Which columns are folded away into a slim strip. Remembered in this browser
   (like the sidebar's pinned setting), so the board looks the same next time you open it.
 */
-const COLLAPSED_KEY = 'collapsed-columns'
-
 function useCollapsedColumns() {
-  const [collapsed, setCollapsed] = useState<Set<Status>>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]')
-      return new Set(Array.isArray(saved) ? saved.filter((id) => COLUMN_IDS.has(id)) : [])
-    } catch {
-      return new Set()
-    }
-  })
+  const [collapsed, setCollapsed] = useState<Set<Status>>(loadCollapsedColumns)
   const toggle = useCallback((id: Status) => {
     setCollapsed((prev) => {
       const next = new Set(prev)
@@ -86,7 +78,7 @@ export function Board({ tasks, projectId, onOpenTask }: { tasks: Task[]; project
     const c = Object.fromEntries(STATUSES.map((s) => [s.id, [] as string[]])) as Columns
     // Highest priority first; within the same priority, your own drag order.
     ;[...tasks]
-      .sort((a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || a.position - b.position)
+      .sort(byPriorityThenPosition)
       .forEach((t) => c[t.status].push(t.id))
     return c
   }, [tasks])

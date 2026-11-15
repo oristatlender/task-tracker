@@ -1,7 +1,7 @@
 import { Clock, Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { exportBackup, readBackup } from '@/lib/backup'
-import { STATUSES, type Project, type Status } from '@/lib/types'
+import type { Project } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { useTheme } from '@/state/theme'
@@ -95,8 +95,7 @@ export function Sidebar({
 
   const stats = (pid: string | null) => {
     const list = pid ? tasks.filter((t) => t.projectId === pid) : tasks
-    const counts = Object.fromEntries(STATUSES.map((s) => [s.id, list.filter((t) => t.status === s.id).length])) as Record<Status, number>
-    return { total: list.length, done: counts.completed, counts }
+    return { total: list.length, done: list.filter((t) => t.status === 'completed').length }
   }
 
   return (
@@ -284,7 +283,6 @@ function NavItem({
   emoji,
   total,
   done,
-  counts,
   menu,
   fade,
 }: {
@@ -295,7 +293,6 @@ function NavItem({
   emoji?: string
   total: number
   done: number
-  counts: Record<Status, number>
   menu?: React.ReactNode
 }) {
   return (
@@ -307,28 +304,20 @@ function NavItem({
       onKeyDown={(e) => e.key === 'Enter' && onClick()}
       className={cn(
         // A little extra room on the right (12px vs 8px) balances the emoji on the left optically.
-        'group flex cursor-pointer flex-col gap-1.5 rounded-md py-1.5 pr-3 pl-2 text-sm transition-colors hover:bg-accent',
+        'group flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-3 pl-2 text-sm transition-colors hover:bg-accent',
         active && 'bg-accent font-medium',
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="flex w-6 shrink-0 items-center justify-center text-base leading-none">
-          {emoji ?? <LayoutGrid className="size-4 text-muted-foreground" />}
+      <span className="flex w-6 shrink-0 items-center justify-center text-base leading-none">
+        {emoji ?? <LayoutGrid className="size-4 text-muted-foreground" />}
+      </span>
+      <span className={cn('flex-1 truncate', fade)}>{label}</span>
+      <span className={cn('flex items-center gap-2', fade)}>
+        {menu}
+        <span className="text-xs font-normal text-muted-foreground tabular-nums">
+          {done}/{total}
         </span>
-        <span className={cn('flex-1 truncate', fade)}>{label}</span>
-        <span className={cn('flex items-center gap-2', fade)}>
-          {menu}
-          <span className="text-xs font-normal text-muted-foreground tabular-nums">
-            {done}/{total}
-          </span>
-        </span>
-      </div>
-      {emoji && total > 0 && (
-        // A thin bar split by status colour, so you can see progress at a glance.
-        <div className={cn('ml-8 flex h-1 gap-px overflow-hidden rounded-full bg-muted', fade)} title={STATUSES.map((s) => `${s.label}: ${counts[s.id]}`).join(' · ')}>
-          {STATUSES.map((s) => (counts[s.id] ? <div key={s.id} className={cn('h-full transition-all', s.bar)} style={{ width: `${(counts[s.id] / total) * 100}%` }} /> : null))}
-        </div>
-      )}
+      </span>
     </div>
   )
 }

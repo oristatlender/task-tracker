@@ -1,12 +1,13 @@
 import { Check, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { PRIORITIES, STATUSES, statusInfo, type Task, type TaskComment } from '@/lib/types'
+import { EFFORTS, PRIORITIES, STATUSES, statusInfo, type Task, type TaskComment } from '@/lib/types'
 import { cn, hostOf, newId, normalizeUrl } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Label, Select, Textarea } from './ui/input'
 import { RichTextEditor } from './RichText'
+import { useFeature } from '@/state/features'
 
 /*
   The full task view. Everything saves as you go: text fields save when you click away,
@@ -32,6 +33,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const set = (patch: Partial<Task>) => updateTask(task.id, patch)
   const [title, setTitle] = useState(task.title)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const startHere = useFeature('startHere')
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -93,6 +95,18 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
               ))}
             </Select>
           </Field>
+          {startHere.on && (
+            <Field label="Effort">
+              <Select value={task.effort ?? ''} onChange={(e) => set({ effort: (e.target.value || null) as Task['effort'] })}>
+                <option value="">Not sized</option>
+                {EFFORTS.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}: {x.hint}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Due date">
             <div className="flex gap-1">
               <Input type="date" value={task.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />

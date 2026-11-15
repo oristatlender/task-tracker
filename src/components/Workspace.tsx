@@ -7,6 +7,8 @@ import { useStore } from '@/state/store'
 import { Board } from './Board'
 import { EmojiButton } from './EmojiPicker'
 import { Sidebar } from './Sidebar'
+import { StartHere } from './StartHere'
+import { useFeature } from '@/state/features'
 import { TaskDialog } from './TaskDialog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -26,6 +28,7 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
   const [openTask, setOpenTask] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [navOpen, setNavOpen] = useState(false)
+  const startHere = useFeature('startHere')
 
   const project = projects.find((p) => p.id === selected) ?? null
 
@@ -37,6 +40,9 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
       /* ignore */
     }
   }, [selected])
+
+  // Start Here looks at the whole project (or everything), ignoring the search box.
+  const projectTasks = useMemo(() => (project ? tasks.filter((t) => t.projectId === project.id) : tasks), [tasks, project])
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -143,6 +149,8 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
             <Plus /> New task
           </Button>
         </header>
+
+        {startHere.on && <StartHere tasks={projectTasks} onOpenTask={setOpenTask} />}
 
         <div className="min-h-0 flex-1">
           <Board tasks={visible} projectId={project?.id ?? null} onOpenTask={setOpenTask} />

@@ -19,6 +19,7 @@ create table if not exists public.tasks (
   status      text not null default 'backlog',
   project_id  text references public.projects(id) on delete set null,
   priority    text not null default 'none',
+  effort      text,
   due_date    date,
   tags        jsonb not null default '[]',
   stakeholders jsonb not null default '[]',
@@ -35,6 +36,7 @@ create table if not exists public.tasks (
 alter table public.projects add column if not exists emoji text not null default '📁';
 alter table public.tasks add column if not exists stakeholders jsonb not null default '[]';
 alter table public.tasks add column if not exists comments jsonb not null default '[]';
+alter table public.tasks add column if not exists effort text;
 
 create index if not exists tasks_user_idx on public.tasks (user_id);
 create index if not exists projects_user_idx on public.projects (user_id);

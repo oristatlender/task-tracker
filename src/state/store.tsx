@@ -75,6 +75,7 @@ export function StoreProvider({ backend, children }: { backend: StorageBackend; 
         description: '',
         projectId: null,
         priority: 'none',
+        effort: null,
         dueDate: null,
         tags: [],
         stakeholders: [],

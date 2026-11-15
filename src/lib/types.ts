@@ -31,6 +31,22 @@ export type Priority = (typeof PRIORITIES)[number]['id']
 /** Higher number = more important. Used to sort each column. */
 export const PRIORITY_RANK: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1, none: 0 }
 
+/*
+  Effort, as T-shirt sizes. `minutes` is a rough guess at how long a task of that size takes;
+  the Start Here feature uses it to decide which tasks fit in the time you have.
+*/
+export const EFFORTS = [
+  { id: 'xs', label: 'XS', hint: 'about 15 min', minutes: 15 },
+  { id: 's', label: 'S', hint: 'about 30 min', minutes: 30 },
+  { id: 'm', label: 'M', hint: 'about 1 hour', minutes: 60 },
+  { id: 'l', label: 'L', hint: 'about half a day', minutes: 240 },
+  { id: 'xl', label: 'XL', hint: 'a day or more', minutes: 480 },
+] as const
+
+export type Effort = (typeof EFFORTS)[number]['id']
+
+export const effortInfo = (id: Effort | null) => EFFORTS.find((e) => e.id === id) ?? null
+
 export interface TaskLink {
   id: string
   url: string
@@ -67,6 +83,8 @@ export interface Task {
   status: Status
   projectId: string | null
   priority: Priority
+  /** How big the task is (T-shirt size). Empty means "not sized yet". */
+  effort: Effort | null
   dueDate: string | null // YYYY-MM-DD
   tags: string[]
   /** People involved, for your records only (nobody is notified). */

@@ -1,10 +1,11 @@
-import { Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
+import { Clock, Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { exportBackup, readBackup } from '@/lib/backup'
 import { STATUSES, type Project, type Status } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { useTheme } from '@/state/theme'
+import { useFeature } from '@/state/features'
 import { Logo } from './Logo'
 import { ProjectDialog } from './ProjectDialog'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/dropdown'
@@ -87,6 +88,7 @@ export function Sidebar({
   const store = useStore()
   const { projects, tasks, backend } = store
   const { theme, toggle } = useTheme()
+  const startHere = useFeature('startHere')
   const [editing, setEditing] = useState<Project | 'new' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -120,6 +122,12 @@ export function Sidebar({
           <MenuContent align="start">
             <MenuItem onSelect={toggle}>
               {theme === 'dark' ? <Sun /> : <Moon />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            </MenuItem>
+            <MenuItem onSelect={(e) => (e.preventDefault(), startHere.toggle())} title="Try-out feature: pick how much time you have and get a task to start with">
+              <Clock /> {startHere.label}
+              <span className={cn('ml-auto rounded px-1.5 text-[11px] font-medium', startHere.on ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground')}>
+                {startHere.on ? 'On' : 'Off'}
+              </span>
             </MenuItem>
             <MenuSeparator />
             <MenuItem onSelect={() => exportBackup(projects, tasks)}>

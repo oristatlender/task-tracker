@@ -167,17 +167,14 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
         taskId={openTask}
         navTasks={visible}
         onNavigate={setOpenTask}
-        onCompleted={(item, nextId) => {
-          setJustCompleted(item)
-          setOpenTask(nextId)
-        }}
+        onCompleted={setJustCompleted}
         justCompleted={justCompleted}
         onUndoComplete={undoCompleted}
         onDismissComplete={dismissCompleted}
         onClose={() => setOpenTask(null)}
       />
 
-      {/* After completing the last task the window closes, so the Undo note shows on the board instead. */}
+      {/* If you close the window right after completing a task, the Undo note stays on the board for its last few seconds. */}
       {justCompleted && !openTask && (
         <CompletedNote item={justCompleted} onUndo={undoCompleted} onDismiss={dismissCompleted} className="fixed bottom-4 left-1/2 -translate-x-1/2" />
       )}

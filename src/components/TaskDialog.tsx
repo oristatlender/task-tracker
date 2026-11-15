@@ -276,9 +276,9 @@ function TaskEditor({ task, onClose, canNavigate }: { task: Task; onClose: () =>
         </aside>
       </div>
 
-      <footer className="flex items-center justify-between gap-2 border-t px-5 py-3">
+      <footer className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t px-5 py-3">
         {confirmDelete ? (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 justify-self-start text-sm">
             <span>Delete this task?</span>
             <Button
               size="sm"
@@ -295,16 +295,15 @@ function TaskEditor({ task, onClose, canNavigate }: { task: Task; onClose: () =>
             </Button>
           </div>
         ) : (
-          <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(true)}>
+          <Button size="sm" variant="ghost" className="justify-self-start text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(true)}>
             <Trash2 /> Delete
           </Button>
         )}
-        <div className="flex items-center gap-3">
-          {canNavigate && <span className="hidden text-xs text-muted-foreground sm:inline">Tip: use ← → to switch tasks</span>}
-          <Button size="sm" onClick={onClose}>
-            Done
-          </Button>
-        </div>
+        {/* Centred under the window, between Delete and Done. */}
+        <span className="hidden text-center text-xs text-muted-foreground sm:inline">{canNavigate && !confirmDelete && 'Tip: use ← → to switch tasks'}</span>
+        <Button size="sm" className="col-start-3 justify-self-end" onClick={onClose}>
+          Done
+        </Button>
       </footer>
     </div>
   )

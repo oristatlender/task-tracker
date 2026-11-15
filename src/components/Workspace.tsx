@@ -1,7 +1,7 @@
 import { Menu as MenuIcon, Plus, Search, Users, X } from 'lucide-react'
 import { htmlToText } from './RichText'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FullScreenSpinner } from './Spinner'
 import { useStore } from '@/state/store'
 import { Board } from './Board'
@@ -9,7 +9,7 @@ import { EmojiButton } from './EmojiPicker'
 import { Sidebar } from './Sidebar'
 import { StartHere } from './StartHere'
 import { useFeature } from '@/state/features'
-import { TaskDialog } from './TaskDialog'
+import { CompletedNote, TaskDialog, type JustCompleted } from './TaskDialog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 
@@ -17,7 +17,7 @@ const SELECTED_KEY = 'selected-project'
 
 /** The main screen: project list on the left, board on the right. */
 export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
-  const { ready, tasks, projects, createTask, updateProject, error, clearError } = useStore()
+  const { ready, tasks, projects, createTask, updateTask, updateProject, error, clearError } = useStore()
   const [selected, setSelected] = useState<string | null>(() => {
     try {
       return localStorage.getItem(SELECTED_KEY)
@@ -27,6 +27,12 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
   })
   const [openTask, setOpenTask] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [justCompleted, setJustCompleted] = useState<JustCompleted | null>(null)
+  const dismissCompleted = useCallback(() => setJustCompleted(null), [])
+  const undoCompleted = () => {
+    if (justCompleted) updateTask(justCompleted.id, { status: justCompleted.prevStatus })
+    setJustCompleted(null)
+  }
   const [navOpen, setNavOpen] = useState(false)
   const startHere = useFeature('startHere')
 
@@ -157,7 +163,24 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
         </div>
       </main>
 
-      <TaskDialog taskId={openTask} onClose={() => setOpenTask(null)} />
+      <TaskDialog
+        taskId={openTask}
+        navTasks={visible}
+        onNavigate={setOpenTask}
+        onCompleted={(item, nextId) => {
+          setJustCompleted(item)
+          setOpenTask(nextId)
+        }}
+        justCompleted={justCompleted}
+        onUndoComplete={undoCompleted}
+        onDismissComplete={dismissCompleted}
+        onClose={() => setOpenTask(null)}
+      />
+
+      {/* After completing the last task the window closes, so the Undo note shows on the board instead. */}
+      {justCompleted && !openTask && (
+        <CompletedNote item={justCompleted} onUndo={undoCompleted} onDismiss={dismissCompleted} className="fixed bottom-4 left-1/2 -translate-x-1/2" />
+      )}
 
       <AnimatePresence>
         {error && (

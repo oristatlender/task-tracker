@@ -1,6 +1,6 @@
-import { Check, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { EFFORTS, PRIORITIES, STATUSES, statusInfo, type Task, type TaskComment } from '@/lib/types'
+import { Check, ChevronLeft, ChevronRight, CircleCheck, ExternalLink, Globe, ImagePlus, Link2, ListChecks, Loader2, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { EFFORTS, PRIORITIES, STATUSES, statusInfo, type Status, type Task, type TaskComment } from '@/lib/types'
 import { cn, hostOf, newId, normalizeUrl } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Button } from './ui/button'
@@ -8,26 +8,168 @@ import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Label, Select, Textarea } from './ui/input'
 import { RichTextEditor } from './RichText'
 import { useFeature } from '@/state/features'
+import { boardOrder, loadCollapsedColumns } from '@/lib/order'
 
 /*
   The full task view. Everything saves as you go: text fields save when you click away,
   dropdowns and checkboxes save immediately. There's no "Save" button to forget.
 */
-export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
-  const { tasks } = useStore()
+/** A task that was just marked complete, so the "Undo" note knows what to put back. */
+export interface JustCompleted {
+  id: string
+  title: string
+  prevStatus: Status
+}
+
+export function TaskDialog({
+  taskId,
+  navTasks,
+  onNavigate,
+  onCompleted,
+  justCompleted,
+  onUndoComplete,
+  onDismissComplete,
+  onClose,
+}: {
+  taskId: string | null
+  /** The tasks currently showing on the board (after search), in any order. The ← → arrows walk through these. */
+  navTasks: Task[]
+  onNavigate: (id: string) => void
+  /** Called after "Mark complete". `nextId` is the task to show next, or null to close the window. */
+  onCompleted: (done: JustCompleted, nextId: string | null) => void
+  justCompleted: JustCompleted | null
+  onUndoComplete: () => void
+  onDismissComplete: () => void
+  onClose: () => void
+}) {
+  const { tasks, updateTask } = useStore()
   const task = tasks.find((t) => t.id === taskId)
+
+  /*
+    The list the arrows step through: the same order as the board, skipping folded columns
+    (you can't see those cards, so landing on them would be confusing).
+    If you opened a card that lives in a folded column (say, from Start Here), the folded columns are included.
+  */
+  const order = useMemo(() => {
+    if (!task) return []
+    let list = boardOrder(navTasks, loadCollapsedColumns())
+    if (!list.some((t) => t.id === task.id)) list = boardOrder(navTasks)
+    return list.some((t) => t.id === task.id) ? list : []
+  }, [navTasks, task])
+  const index = task ? order.findIndex((t) => t.id === task.id) : -1
+  const prev = index > 0 ? order[index - 1] : null
+  const next = index >= 0 ? (order[index + 1] ?? null) : null
+
+  // ← and → switch tasks, unless you're typing somewhere (then they move the text cursor as usual).
+  useEffect(() => {
+    if (!task) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      if (isTypingIn(e.target)) return
+      const to = e.key === 'ArrowLeft' ? prev : next
+      if (!to) return
+      e.preventDefault()
+      onNavigate(to.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [task, prev, next, onNavigate])
+
+  const done = task?.status === 'completed'
+  const toggleComplete = () => {
+    if (!task) return
+    if (done) {
+      updateTask(task.id, { status: 'not_started' })
+      return
+    }
+    // Move on to the next card that still needs doing (or the one before, if this was the last).
+    const after =
+      order.slice(index + 1).find((t) => t.status !== 'completed') ??
+      order
+        .slice(0, Math.max(index, 0))
+        .reverse()
+        .find((t) => t.status !== 'completed') ??
+      null
+    updateTask(task.id, { status: 'completed' })
+    onCompleted({ id: task.id, title: task.title, prevStatus: task.status }, after?.id ?? null)
+  }
+
   return (
     <Dialog open={!!task} onOpenChange={(o) => !o && onClose()}>
       {task && (
-        <DialogContent title={task.title} className="max-w-3xl">
-          <TaskEditor key={task.id} task={task} onClose={onClose} />
+        <DialogContent
+          title={task.title}
+          className="max-w-3xl"
+          // Start with nothing in particular selected, so the arrow keys work straight away
+          // (and a stray Space or Enter doesn't press a button). A brand-new task still jumps into its title.
+          onOpenAutoFocus={(e) => {
+            const content = e.target as HTMLElement
+            if (content.contains(document.activeElement)) return e.preventDefault()
+            e.preventDefault()
+            content.focus()
+          }}
+        >
+          <header className="flex items-center gap-3 border-b py-2.5 pr-12 pl-5">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={toggleComplete}
+              title={done ? 'Completed. Click to reopen' : 'Mark complete and go to the next task'}
+              className={cn(done && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200')}
+            >
+              <CircleCheck /> {done ? 'Completed' : 'Mark complete'}
+            </Button>
+            {order.length > 1 && (
+              <div className="ml-auto flex items-center gap-0.5 text-xs text-muted-foreground">
+                <Button variant="ghost" size="icon-sm" disabled={!prev} onClick={() => prev && onNavigate(prev.id)} title="Previous task (←)" aria-label="Previous task">
+                  <ChevronLeft />
+                </Button>
+                <span className="min-w-14 text-center tabular-nums">
+                  {index + 1} of {order.length}
+                </span>
+                <Button variant="ghost" size="icon-sm" disabled={!next} onClick={() => next && onNavigate(next.id)} title="Next task (→)" aria-label="Next task">
+                  <ChevronRight />
+                </Button>
+              </div>
+            )}
+          </header>
+          <TaskEditor key={task.id} task={task} onClose={onClose} canNavigate={order.length > 1} />
+          {justCompleted && (
+            <CompletedNote item={justCompleted} onUndo={onUndoComplete} onDismiss={onDismissComplete} className="absolute bottom-16 left-1/2 -translate-x-1/2" />
+          )}
         </DialogContent>
       )}
     </Dialog>
   )
 }
 
-function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
+/** True when a key press is going into a text box, dropdown or the description editor. */
+function isTypingIn(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+}
+
+/** The little "Marked complete · Undo" note. It hides itself after a few seconds. */
+export function CompletedNote({ item, onUndo, onDismiss, className }: { item: JustCompleted; onUndo: () => void; onDismiss: () => void; className?: string }) {
+  useEffect(() => {
+    const t = setTimeout(onDismiss, 5000)
+    return () => clearTimeout(t)
+  }, [item, onDismiss])
+  return (
+    <div role="status" className={cn('z-[70] flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg border bg-popover px-3 py-2 text-sm shadow-lg', className)}>
+      <CircleCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+      <span className="min-w-0 truncate">
+        Completed <span className="font-medium">{item.title}</span>
+      </span>
+      <Button size="xs" variant="ghost" onClick={onUndo}>
+        Undo
+      </Button>
+    </div>
+  )
+}
+
+function TaskEditor({ task, onClose, canNavigate }: { task: Task; onClose: () => void; canNavigate: boolean }) {
   const { updateTask, deleteTask, projects, tasks } = useStore()
   const allStakeholders = [...new Set(tasks.flatMap((t) => t.stakeholders))].sort((a, b) => a.localeCompare(b))
   const set = (patch: Partial<Task>) => updateTask(task.id, patch)
@@ -157,9 +299,12 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
             <Trash2 /> Delete
           </Button>
         )}
-        <Button size="sm" onClick={onClose}>
-          Done
-        </Button>
+        <div className="flex items-center gap-3">
+          {canNavigate && <span className="hidden text-xs text-muted-foreground sm:inline">Tip: use ← → to switch tasks</span>}
+          <Button size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
       </footer>
     </div>
   )

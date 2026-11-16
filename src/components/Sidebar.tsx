@@ -1,11 +1,9 @@
-import { Clock, Cloud, Download, HardDrive, LayoutGrid, LogOut, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Sun, Trash2, Upload } from 'lucide-react'
+import { ChevronsUpDown, HardDrive, LayoutGrid, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { exportBackup, readBackup } from '@/lib/backup'
-import { STATUSES, type Project, type Status } from '@/lib/types'
+import { initials, type Account } from '@/lib/account'
+import type { Project } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
-import { useTheme } from '@/state/theme'
-import { useFeature } from '@/state/features'
 import { Logo } from './Logo'
 import { ProjectDialog } from './ProjectDialog'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/dropdown'
@@ -29,12 +27,14 @@ const SLIDE = 'duration-150 ease-[cubic-bezier(0.2,0,0,1)]'
 export function Sidebar({
   selected,
   onSelect,
-  onSignOut,
+  account,
+  onOpenSettings,
   collapsible = false,
 }: {
   selected: string | null
   onSelect: (id: string | null) => void
-  onSignOut?: () => void
+  account?: Account
+  onOpenSettings: () => void
   collapsible?: boolean
 }) {
   const [pinned, setPinned] = useState(() => {
@@ -86,18 +86,9 @@ export function Sidebar({
   const fade = cn('transition-opacity duration-100', expanded ? 'opacity-100' : 'pointer-events-none opacity-0')
 
   const store = useStore()
-  const { projects, tasks, backend } = store
-  const { theme, toggle } = useTheme()
-  const startHere = useFeature('startHere')
+  const { projects } = store
   const [editing, setEditing] = useState<Project | 'new' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-
-  const stats = (pid: string | null) => {
-    const list = pid ? tasks.filter((t) => t.projectId === pid) : tasks
-    const counts = Object.fromEntries(STATUSES.map((s) => [s.id, list.filter((t) => t.status === s.id).length])) as Record<Status, number>
-    return { total: list.length, done: counts.completed, counts }
-  }
 
   return (
     <div className={cn('relative h-full shrink-0 transition-[width]', SLIDE)} style={{ width: collapsible && !pinned ? RAIL : FULL }}>
@@ -115,68 +106,20 @@ export function Sidebar({
       <div className="flex h-14 w-64 items-center gap-2 px-4">
         <Logo />
         <span className={cn('font-semibold', fade)}>Tasks</span>
-        <Menu onOpenChange={trackMenu}>
-          <MenuTrigger className={cn('ml-auto cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground', fade)} aria-label="Settings">
-            <MoreHorizontal className="size-4" />
-          </MenuTrigger>
-          <MenuContent align="start">
-            <MenuItem onSelect={toggle}>
-              {theme === 'dark' ? <Sun /> : <Moon />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            </MenuItem>
-            <MenuItem onSelect={(e) => (e.preventDefault(), startHere.toggle())} title="Try-out feature: pick how much time you have and get a task to start with">
-              <Clock /> {startHere.label}
-              <span className={cn('ml-auto rounded px-1.5 text-[11px] font-medium', startHere.on ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground')}>
-                {startHere.on ? 'On' : 'Off'}
-              </span>
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem onSelect={() => exportBackup(projects, tasks)}>
-              <Download /> Download backup
-            </MenuItem>
-            <MenuItem onSelect={() => fileRef.current?.click()}>
-              <Upload /> Restore from backup…
-            </MenuItem>
-            {onSignOut && (
-              <>
-                <MenuSeparator />
-                <MenuItem onSelect={onSignOut}>
-                  <LogOut /> Sign out
-                </MenuItem>
-              </>
-            )}
-          </MenuContent>
-        </Menu>
         {collapsible && (
           <button
             onClick={togglePinned}
-            className={cn('cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground', fade)}
+            className={cn('ml-auto cursor-pointer rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground', fade)}
             aria-label={pinned ? 'Collapse sidebar' : 'Keep sidebar open'}
             title={pinned ? 'Collapse sidebar ( [ )' : 'Keep sidebar open ( [ )'}
           >
             {pinned ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
           </button>
         )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try {
-              const data = await readBackup(f)
-              if (confirm(`Add ${data.projects.length} projects and ${data.tasks.length} tasks from this backup?`)) await store.importData(data)
-            } catch (err) {
-              alert(`That file couldn't be read: ${(err as Error).message}`)
-            }
-          }}
-        />
       </div>
 
       <div className={cn('scroll-thin w-64 flex-1 space-y-0.5 overflow-x-hidden px-2', expanded ? 'overflow-y-auto' : 'overflow-y-hidden')}>
-        <NavItem active={selected === null} onClick={() => onSelect(null)} label="All tasks" fade={fade} {...stats(null)} />
+        <NavItem active={selected === null} onClick={() => onSelect(null)} label="All tasks" fade={fade} />
 
         <div className="relative flex items-center justify-between px-2 pt-5 pb-1">
           {/* In the collapsed rail, a short line stands in for the "Projects" heading. */}
@@ -208,7 +151,6 @@ export function Sidebar({
             label={p.name}
             emoji={p.emoji}
             fade={fade}
-            {...stats(p.id)}
             menu={
               <Menu onOpenChange={trackMenu}>
                 <MenuTrigger
@@ -232,15 +174,7 @@ export function Sidebar({
         ))}
       </div>
 
-      <div
-        className="flex w-64 items-center gap-2 border-t px-4 py-3 text-xs text-muted-foreground"
-        title={backend.kind === 'supabase' ? 'Synced to your database' : 'Saved in this browser'}
-      >
-        <span className="flex w-6 shrink-0 justify-center">
-          {backend.kind === 'supabase' ? <Cloud className="size-3.5" /> : <HardDrive className="size-3.5" />}
-        </span>
-        <span className={fade}>{backend.kind === 'supabase' ? 'Synced to your database' : 'Saved in this browser'}</span>
-      </div>
+      <AccountBlock account={account} onOpenSettings={onOpenSettings} fade={fade} onMenuOpenChange={trackMenu} />
 
       <ProjectDialog
         open={editing !== null}
@@ -282,9 +216,6 @@ function NavItem({
   onClick,
   label,
   emoji,
-  total,
-  done,
-  counts,
   menu,
   fade,
 }: {
@@ -293,9 +224,6 @@ function NavItem({
   onClick: () => void
   label: string
   emoji?: string
-  total: number
-  done: number
-  counts: Record<Status, number>
   menu?: React.ReactNode
 }) {
   return (
@@ -307,28 +235,74 @@ function NavItem({
       onKeyDown={(e) => e.key === 'Enter' && onClick()}
       className={cn(
         // A little extra room on the right (12px vs 8px) balances the emoji on the left optically.
-        'group flex cursor-pointer flex-col gap-1.5 rounded-md py-1.5 pr-3 pl-2 text-sm transition-colors hover:bg-accent',
+        'group flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-3 pl-2 text-sm transition-colors hover:bg-accent',
         active && 'bg-accent font-medium',
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="flex w-6 shrink-0 items-center justify-center text-base leading-none">
-          {emoji ?? <LayoutGrid className="size-4 text-muted-foreground" />}
-        </span>
-        <span className={cn('flex-1 truncate', fade)}>{label}</span>
-        <span className={cn('flex items-center gap-2', fade)}>
-          {menu}
-          <span className="text-xs font-normal text-muted-foreground tabular-nums">
-            {done}/{total}
+      <span className="flex w-6 shrink-0 items-center justify-center text-base leading-none">
+        {emoji ?? <LayoutGrid className="size-4 text-muted-foreground" />}
+      </span>
+      <span className={cn('flex-1 truncate', fade)}>{label}</span>
+      {menu && <span className={cn('flex items-center', fade)}>{menu}</span>}
+    </div>
+  )
+}
+
+/*
+  Bottom of the sidebar: who's signed in. Clicking it opens a small menu with Settings and Log out,
+  like the account button in Claude's desktop app. In browser-only mode (no sign-in) it just says so.
+*/
+function AccountBlock({
+  account,
+  onOpenSettings,
+  fade,
+  onMenuOpenChange,
+}: {
+  account?: Account
+  onOpenSettings: () => void
+  fade: string
+  onMenuOpenChange: (open: boolean) => void
+}) {
+  const name = account?.name ?? 'This browser'
+  const sub = account?.email ?? 'Saved locally, no sign-in'
+  return (
+    <div className="w-64 border-t p-2">
+      <Menu onOpenChange={onMenuOpenChange}>
+        <MenuTrigger
+          className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1.5 pr-2 pl-2 text-left transition-colors outline-none hover:bg-accent focus-visible:bg-accent data-[state=open]:bg-accent"
+          title={account ? `${name} (${sub})` : name}
+          aria-label="Account and settings"
+        >
+          <span className="flex w-6 shrink-0 justify-center">
+            {account ? (
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">{initials(name)}</span>
+            ) : (
+              <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+                <HardDrive className="size-3.5" />
+              </span>
+            )}
           </span>
-        </span>
-      </div>
-      {emoji && total > 0 && (
-        // A thin bar split by status colour, so you can see progress at a glance.
-        <div className={cn('ml-8 flex h-1 gap-px overflow-hidden rounded-full bg-muted', fade)} title={STATUSES.map((s) => `${s.label}: ${counts[s.id]}`).join(' · ')}>
-          {STATUSES.map((s) => (counts[s.id] ? <div key={s.id} className={cn('h-full transition-all', s.bar)} style={{ width: `${(counts[s.id] / total) * 100}%` }} /> : null))}
-        </div>
-      )}
+          <span className={cn('min-w-0 flex-1 leading-tight', fade)}>
+            <span className="block truncate text-sm font-medium">{name}</span>
+            <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+          </span>
+          <ChevronsUpDown className={cn('size-4 shrink-0 text-muted-foreground', fade)} />
+        </MenuTrigger>
+        <MenuContent side="top" align="start" className="w-60">
+          <MenuItem onSelect={onOpenSettings}>
+            <Settings /> Settings
+            <span className="ml-auto text-xs text-muted-foreground">⌘,</span>
+          </MenuItem>
+          {account && (
+            <>
+              <MenuSeparator />
+              <MenuItem onSelect={account.signOut}>
+                <LogOut /> Log out
+              </MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
     </div>
   )
 }

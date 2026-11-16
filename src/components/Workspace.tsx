@@ -5,10 +5,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FullScreenSpinner } from './Spinner'
 import { useStore } from '@/state/store'
 import { Board } from './Board'
+import { CardViewMenu } from './CardViewMenu'
 import { EmojiButton } from './EmojiPicker'
+import { SettingsDialog } from './SettingsDialog'
 import { Sidebar } from './Sidebar'
 import { StartHere } from './StartHere'
 import { useFeature } from '@/state/features'
+import { useTheme } from '@/state/theme'
+import type { Account } from '@/lib/account'
 import { CompletedNote, TaskDialog, type JustCompleted } from './TaskDialog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -16,7 +20,7 @@ import { Input } from './ui/input'
 const SELECTED_KEY = 'selected-project'
 
 /** The main screen: project list on the left, board on the right. */
-export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
+export function Workspace({ account }: { account?: Account }) {
   const { ready, tasks, projects, createTask, updateTask, updateProject, error, clearError } = useStore()
   const [selected, setSelected] = useState<string | null>(() => {
     try {
@@ -35,6 +39,8 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
   }
   const [navOpen, setNavOpen] = useState(false)
   const startHere = useFeature('startHere')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  useTheme() // keeps "System" theme following the computer while the app is open
 
   const project = projects.find((p) => p.id === selected) ?? null
 
@@ -80,6 +86,12 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
+      // ⌘, (Ctrl+, on Windows) opens Settings, like most desktop apps.
+      if (e.key === ',' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        setSettingsOpen(true)
+        return
+      }
       if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !el.closest('input,textarea,select,[contenteditable],[role=dialog]')) {
         e.preventDefault()
         newTask()
@@ -94,7 +106,7 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
   return (
     <div className="flex h-full">
       <div className="hidden h-full md:block">
-        <Sidebar selected={project?.id ?? null} onSelect={setSelected} onSignOut={onSignOut} collapsible />
+        <Sidebar selected={project?.id ?? null} onSelect={setSelected} account={account} onOpenSettings={() => setSettingsOpen(true)} collapsible />
       </div>
 
       {/* Phone / narrow screens: sidebar slides in */}
@@ -109,7 +121,11 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
                   setSelected(id)
                   setNavOpen(false)
                 }}
-                onSignOut={onSignOut}
+                account={account}
+                onOpenSettings={() => {
+                  setNavOpen(false)
+                  setSettingsOpen(true)
+                }}
               />
             </motion.div>
           </>
@@ -147,6 +163,7 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
               </div>
             )}
           </div>
+          <CardViewMenu />
           <div className="relative w-full sm:w-56">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-9 pl-8" />
@@ -173,6 +190,8 @@ export function Workspace({ onSignOut }: { onSignOut?: () => void }) {
         onDismissComplete={dismissCompleted}
         onClose={() => setOpenTask(null)}
       />
+
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} account={account} />
 
       {/* If you close the window right after completing a task, the Undo note stays on the board for its last few seconds. */}
       {justCompleted && !openTask && (

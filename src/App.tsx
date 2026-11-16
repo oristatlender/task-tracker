@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Workspace } from './components/Workspace'
 import { SignIn } from './components/SignIn'
 import { FullScreenSpinner } from './components/Spinner'
+import { accountFromUser } from './lib/account'
 import { localBackend } from './lib/storage/local'
 import { createSupabaseBackend, supabase } from './lib/storage/supabase'
 import { StoreProvider } from './state/store'
@@ -27,12 +28,14 @@ function HostedApp() {
 
   const backend = useMemo(() => createSupabaseBackend(client), [client])
   const userId = session?.user.id
+  const user = session?.user
+  const account = useMemo(() => (user ? accountFromUser(client, user) : undefined), [client, user])
 
   if (session === undefined) return <FullScreenSpinner />
   if (!session) return <SignIn client={client} />
   return (
     <StoreProvider key={userId} backend={backend}>
-      <Workspace onSignOut={() => client.auth.signOut()} />
+      <Workspace account={account} />
     </StoreProvider>
   )
 }

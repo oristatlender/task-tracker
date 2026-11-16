@@ -8,10 +8,10 @@
   `text` is readable text in that colour. Tailwind class names, so they work in light and dark mode.
 */
 export const STATUSES = [
-  { id: 'backlog', label: 'Backlog', dot: 'bg-zinc-400', tint: 'bg-zinc-500/10', text: 'text-zinc-600 dark:text-zinc-300', bar: 'bg-zinc-400' },
-  { id: 'not_started', label: 'Not Started', dot: 'bg-sky-500', tint: 'bg-sky-500/10', text: 'text-sky-700 dark:text-sky-300', bar: 'bg-sky-500' },
-  { id: 'in_progress', label: 'In Progress', dot: 'bg-amber-500', tint: 'bg-amber-500/10', text: 'text-amber-700 dark:text-amber-300', bar: 'bg-amber-500' },
-  { id: 'completed', label: 'Completed', dot: 'bg-emerald-500', tint: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-300', bar: 'bg-emerald-500' },
+  { id: 'backlog', label: 'Backlog', dot: 'bg-zinc-400', tint: 'bg-zinc-500/10', text: 'text-zinc-600 dark:text-zinc-300' },
+  { id: 'not_started', label: 'Not Started', dot: 'bg-sky-500', tint: 'bg-sky-500/10', text: 'text-sky-700 dark:text-sky-300' },
+  { id: 'in_progress', label: 'In Progress', dot: 'bg-amber-500', tint: 'bg-amber-500/10', text: 'text-amber-700 dark:text-amber-300' },
+  { id: 'completed', label: 'Completed', dot: 'bg-emerald-500', tint: 'bg-emerald-500/10', text: 'text-emerald-700 dark:text-emerald-300' },
 ] as const
 
 export const statusInfo = (id: string) => STATUSES.find((s) => s.id === id) ?? STATUSES[0]

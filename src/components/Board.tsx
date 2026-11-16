@@ -208,7 +208,6 @@ function Column({
         )}
         aria-label={`${label} (collapsed)`}
       >
-        <div className={cn('h-1 shrink-0', info.bar)} />
         <button
           onClick={onToggleCollapsed}
           className="group flex flex-1 cursor-pointer flex-col items-center gap-2.5 pt-2 pb-3 text-muted-foreground transition-colors hover:bg-accent/60"
@@ -218,9 +217,7 @@ function Column({
           <span className="rounded-md p-1 transition-colors group-hover:text-foreground">
             <ChevronsLeftRight className="size-4" />
           </span>
-          <span className={cn('rounded-full px-1.5 text-xs font-medium tabular-nums', info.tint, info.text)}>{ids.length}</span>
-          <span className={cn('size-2 shrink-0 rounded-full', info.dot)} />
-          <h2 className="text-sm font-semibold whitespace-nowrap text-foreground [writing-mode:vertical-rl]">{label}</h2>
+          <StatusLabel label={label} count={ids.length} info={info} vertical />
         </button>
       </section>
     )
@@ -235,11 +232,8 @@ function Column({
       )}
       aria-label={label}
     >
-      <div className={cn('h-1 shrink-0', info.bar)} />
-      <header className="flex items-center gap-2 px-3 pt-2.5 pb-2">
-        <span className={cn('size-2 rounded-full', info.dot)} />
-        <h2 className="text-sm font-semibold">{label}</h2>
-        <span className={cn('rounded-full px-1.5 text-xs font-medium tabular-nums', info.tint, info.text)}>{ids.length}</span>
+      <header className="flex items-center gap-2 px-2.5 pt-2.5 pb-2">
+        <StatusLabel label={label} count={ids.length} info={info} />
         <div className="ml-auto flex items-center">
           <button
             onClick={() => setAdding('top')}
@@ -300,5 +294,30 @@ function SortableCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
     >
       <TaskCard task={task} />
     </div>
+  )
+}
+
+/*
+  The coloured tag at the top of each column: the column's name and how many tasks it
+  holds, together in one soft-tinted block, e.g. "Not Started • 4". The colours come from
+  the status (see STATUSES in lib/types). `vertical` writes it sideways for folded columns.
+*/
+function StatusLabel({ label, count, info, vertical }: { label: string; count: number; info: { tint: string; text: string }; vertical?: boolean }) {
+  return (
+    <h2
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap',
+        vertical ? 'px-0.5 py-2 [writing-mode:vertical-rl]' : 'h-6 px-2',
+        info.tint,
+        info.text,
+      )}
+    >
+      {label}
+      <span aria-hidden className="opacity-50">•</span>
+      <span className="font-medium tabular-nums">
+        {count}
+        <span className="sr-only"> tasks</span>
+      </span>
+    </h2>
   )
 }

@@ -104,11 +104,36 @@
   scrollbar-color: var(--border) transparent;
 }
 
+/*
+  Window (dialog) open and close, based on transitions.dev "Modal open/close".
+  Grows from 96% to full size while fading in (250ms), shrinks back while fading out (150ms).
+  Only scale and opacity animate; the centring uses Tailwind's separate `translate`, so the
+  window never slides in from a corner.
+*/
+:root {
+  --modal-open-dur: 250ms;
+  --modal-close-dur: 150ms;
+  --modal-scale: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
 @keyframes fade-in {
   from { opacity: 0; }
 }
-@keyframes dialog-in {
-  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes modal-in {
+  from { opacity: 0; scale: var(--modal-scale); }
+}
+@keyframes modal-out {
+  to { opacity: 0; scale: var(--modal-scale); }
+}
+.modal-overlay[data-state='open'] { animation: fade-in var(--modal-open-dur) var(--modal-ease); }
+.modal-overlay[data-state='closed'] { animation: fade-out var(--modal-close-dur) var(--modal-ease) forwards; }
+.modal[data-state='open'] { animation: modal-in var(--modal-open-dur) var(--modal-ease); }
+.modal[data-state='closed'] { animation: modal-out var(--modal-close-dur) var(--modal-ease) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .modal, .modal-overlay { animation: none !important; }
 }
 
 /* Formatting inside the description editor */

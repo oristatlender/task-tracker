@@ -3,7 +3,6 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { Account } from '@/lib/account'
 import { exportBackup, readBackup } from '@/lib/backup'
 import { cn } from '@/lib/utils'
-import { CARD_PRESETS, useCardView, type CardView } from '@/state/cardView'
 import { useFeature } from '@/state/features'
 import { useStore } from '@/state/store'
 import { useTheme, type ThemeMode } from '@/state/theme'
@@ -58,6 +57,14 @@ export function SettingsDialog({
                 <Icon className="size-4" /> {label}
               </button>
             ))}
+            {account && (
+              <button
+                onClick={account.signOut}
+                className="ml-auto flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:mt-auto md:ml-0"
+              >
+                <LogOut className="size-4" /> Log out
+              </button>
+            )}
           </nav>
 
           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6">
@@ -143,11 +150,6 @@ function AccountSection({ account }: { account?: Account }) {
         <span className="truncate text-sm text-muted-foreground">{account.email}</span>
       </Row>
       <PasswordRow account={account} />
-      <Row label="Log out" description="Sign out of Tasks on this device. Your data stays saved.">
-        <Button variant="secondary" size="sm" onClick={account.signOut}>
-          <LogOut /> Log out
-        </Button>
-      </Row>
     </>
   )
 }
@@ -256,11 +258,6 @@ function PasswordRow({ account }: { account: Account }) {
 
 function Appearance() {
   const { mode, setMode } = useTheme()
-  const { view, setView } = useCardView()
-  const cardOptions: { value: CardView; label: string }[] = [
-    ...CARD_PRESETS.map((p) => ({ value: p.id as CardView, label: p.label })),
-    ...(view === 'custom' ? [{ value: 'custom' as CardView, label: 'Custom' }] : []),
-  ]
 
   return (
     <>
@@ -275,9 +272,6 @@ function Appearance() {
             { value: 'system', label: 'System' },
           ]}
         />
-      </Row>
-      <Row label="Card detail" description="How much each card on the board shows. Pick Custom from the Cards menu above the board.">
-        <Segmented<CardView> value={view} onChange={setView} options={cardOptions} />
       </Row>
     </>
   )

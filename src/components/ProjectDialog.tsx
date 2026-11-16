@@ -20,11 +20,10 @@ export function ProjectDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      {open && (
-        <DialogContent title={project ? 'Edit project' : 'New project'}>
-          <ProjectForm project={project} onClose={onClose} onCreated={onCreated} />
-        </DialogContent>
-      )}
+      {/* The window's contents unmount once it finishes closing, so the form starts fresh each time. */}
+      <DialogContent title={project ? 'Edit project' : 'New project'}>
+        <ProjectForm project={project} onClose={onClose} onCreated={onCreated} />
+      </DialogContent>
     </Dialog>
   )
 }

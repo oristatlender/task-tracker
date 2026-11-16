@@ -43,7 +43,12 @@ export function TaskDialog({
   onClose: () => void
 }) {
   const { tasks, updateTask } = useStore()
-  const task = tasks.find((t) => t.id === taskId)
+  const live = tasks.find((t) => t.id === taskId)
+  const open = !!live
+  // While the window plays its closing animation, keep showing the task it had, instead of going blank.
+  const lastShown = useRef<Task | undefined>(undefined)
+  if (live) lastShown.current = live
+  const task = live ?? lastShown.current
 
   /*
     The list the arrows step through: the same order as the board, skipping folded columns
@@ -62,7 +67,7 @@ export function TaskDialog({
 
   // ← and → switch tasks, unless you're typing somewhere (then they move the text cursor as usual).
   useEffect(() => {
-    if (!task) return
+    if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
@@ -74,7 +79,7 @@ export function TaskDialog({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [task, prev, next, onNavigate])
+  }, [open, prev, next, onNavigate])
 
   const done = task?.status === 'completed'
   const toggleComplete = () => {
@@ -89,7 +94,7 @@ export function TaskDialog({
   }
 
   return (
-    <Dialog open={!!task} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       {task && (
         <DialogContent
           title={task.title}

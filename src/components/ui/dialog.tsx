@@ -23,7 +23,7 @@ export function DialogContent({
 }) {
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-[fade-in_150ms_ease-out]" />
+      <D.Overlay className="modal-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]" />
       <D.Content
         aria-describedby={undefined}
         onOpenAutoFocus={onOpenAutoFocus}
@@ -32,7 +32,7 @@ export function DialogContent({
           if ((e.target as HTMLElement | null)?.closest?.('[data-escape-cancels]')) e.preventDefault()
         }}
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-popover text-popover-foreground shadow-xl outline-none data-[state=open]:animate-[dialog-in_180ms_cubic-bezier(0.16,1,0.3,1)]',
+          'modal fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-popover text-popover-foreground shadow-xl outline-none',
           className,
         )}
       >

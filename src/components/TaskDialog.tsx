@@ -35,8 +35,8 @@ export function TaskDialog({
   /** The tasks currently showing on the board (after search), in any order. The ← → arrows walk through these. */
   navTasks: Task[]
   onNavigate: (id: string) => void
-  /** Called after "Mark complete". `nextId` is the task to show next, or null to close the window. */
-  onCompleted: (done: JustCompleted, nextId: string | null) => void
+  /** Called after "Mark complete", so the Undo note can show. */
+  onCompleted: (done: JustCompleted) => void
   justCompleted: JustCompleted | null
   onUndoComplete: () => void
   onDismissComplete: () => void
@@ -83,16 +83,9 @@ export function TaskDialog({
       updateTask(task.id, { status: 'not_started' })
       return
     }
-    // Move on to the next card that still needs doing (or the one before, if this was the last).
-    const after =
-      order.slice(index + 1).find((t) => t.status !== 'completed') ??
-      order
-        .slice(0, Math.max(index, 0))
-        .reverse()
-        .find((t) => t.status !== 'completed') ??
-      null
+    // Stay on this task: the button turns green and the Undo note appears.
     updateTask(task.id, { status: 'completed' })
-    onCompleted({ id: task.id, title: task.title, prevStatus: task.status }, after?.id ?? null)
+    onCompleted({ id: task.id, title: task.title, prevStatus: task.status })
   }
 
   return (
@@ -135,9 +128,7 @@ export function CompletedNote({ item, onUndo, onDismiss, className }: { item: Ju
   return (
     <div role="status" className={cn('z-[70] flex max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg border bg-popover px-3 py-2 text-sm shadow-lg', className)}>
       <CircleCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-      <span className="min-w-0 truncate">
-        Completed <span className="font-medium">{item.title}</span>
-      </span>
+      <span className="min-w-0 truncate">Marked complete</span>
       <Button size="xs" variant="ghost" onClick={onUndo}>
         Undo
       </Button>
@@ -300,7 +291,7 @@ function TaskEditor({
             size="sm"
             variant="outline"
             onClick={onToggleComplete}
-            title={done ? 'Completed. Click to reopen' : 'Mark complete and go to the next task'}
+            title={done ? 'Completed. Click to reopen' : 'Mark this task complete'}
             className={cn(done && 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-emerald-200')}
           >
             <CircleCheck /> {done ? 'Completed' : 'Mark complete'}

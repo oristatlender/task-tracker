@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 
 /*
   Feature flags: on/off switches for features that are still being tried out.
-  Each one is remembered in this browser, and you flip it from the "⋯" menu in the sidebar.
+  Each one is remembered in this browser, and you flip it in Settings > General.
   Turning a feature off only hides it. Nothing you entered for it is deleted.
 */
 const FEATURES = {

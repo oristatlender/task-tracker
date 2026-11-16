@@ -1,4 +1,4 @@
-import { ChevronsUpDown, HardDrive, LayoutGrid, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
+import { HardDrive, LayoutGrid, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { initials, type Account } from '@/lib/account'
 import type { Project } from '@/lib/types'
@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Logo } from './Logo'
 import { ProjectDialog } from './ProjectDialog'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/dropdown'
+import { Menu, MenuContent, MenuItem, MenuTrigger } from './ui/dropdown'
 
 const PINNED_KEY = 'sidebar-pinned'
 const RAIL = 56 // collapsed width in px
@@ -174,7 +174,7 @@ export function Sidebar({
         ))}
       </div>
 
-      <AccountBlock account={account} onOpenSettings={onOpenSettings} fade={fade} onMenuOpenChange={trackMenu} />
+      <AccountBlock account={account} onOpenSettings={onOpenSettings} fade={fade} />
 
       <ProjectDialog
         open={editing !== null}
@@ -249,60 +249,35 @@ function NavItem({
 }
 
 /*
-  Bottom of the sidebar: who's signed in. Clicking it opens a small menu with Settings and Log out,
-  like the account button in Claude's desktop app. In browser-only mode (no sign-in) it just says so.
+  Bottom of the sidebar: who's signed in, with a gear that opens Settings directly
+  (Log out lives inside Settings). In browser-only mode (no sign-in) it just says so.
 */
-function AccountBlock({
-  account,
-  onOpenSettings,
-  fade,
-  onMenuOpenChange,
-}: {
-  account?: Account
-  onOpenSettings: () => void
-  fade: string
-  onMenuOpenChange: (open: boolean) => void
-}) {
+function AccountBlock({ account, onOpenSettings, fade }: { account?: Account; onOpenSettings: () => void; fade: string }) {
   const name = account?.name ?? 'This browser'
   const sub = account?.email ?? 'Saved locally, no sign-in'
   return (
     <div className="w-64 border-t p-2">
-      <Menu onOpenChange={onMenuOpenChange}>
-        <MenuTrigger
-          className="flex w-full cursor-pointer items-center gap-2 rounded-md py-1.5 pr-2 pl-2 text-left transition-colors outline-none hover:bg-accent focus-visible:bg-accent data-[state=open]:bg-accent"
-          title={account ? `${name} (${sub})` : name}
-          aria-label="Account and settings"
-        >
-          <span className="flex w-6 shrink-0 justify-center">
-            {account ? (
-              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">{initials(name)}</span>
-            ) : (
-              <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                <HardDrive className="size-3.5" />
-              </span>
-            )}
-          </span>
-          <span className={cn('min-w-0 flex-1 leading-tight', fade)}>
-            <span className="block truncate text-sm font-medium">{name}</span>
-            <span className="block truncate text-xs text-muted-foreground">{sub}</span>
-          </span>
-          <ChevronsUpDown className={cn('size-4 shrink-0 text-muted-foreground', fade)} />
-        </MenuTrigger>
-        <MenuContent side="top" align="start" className="w-60">
-          <MenuItem onSelect={onOpenSettings}>
-            <Settings /> Settings
-            <span className="ml-auto text-xs text-muted-foreground">⌘,</span>
-          </MenuItem>
-          {account && (
-            <>
-              <MenuSeparator />
-              <MenuItem onSelect={account.signOut}>
-                <LogOut /> Log out
-              </MenuItem>
-            </>
+      <button
+        onClick={onOpenSettings}
+        className="group flex w-full cursor-pointer items-center gap-2 rounded-md py-1.5 pr-2 pl-2 text-left transition-colors outline-none hover:bg-accent focus-visible:bg-accent"
+        title={`Settings${account ? ` · ${name} (${sub})` : ''}`}
+        aria-label="Open settings"
+      >
+        <span className="flex w-6 shrink-0 justify-center">
+          {account ? (
+            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">{initials(name)}</span>
+          ) : (
+            <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+              <HardDrive className="size-3.5" />
+            </span>
           )}
-        </MenuContent>
-      </Menu>
+        </span>
+        <span className={cn('min-w-0 flex-1 leading-tight', fade)}>
+          <span className="block truncate text-sm font-medium">{name}</span>
+          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+        </span>
+        <Settings className={cn('size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground', fade)} />
+      </button>
     </div>
   )
 }

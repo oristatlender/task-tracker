@@ -58,6 +58,14 @@ export function SettingsDialog({
                 <Icon className="size-4" /> {label}
               </button>
             ))}
+            {account && (
+              <button
+                onClick={account.signOut}
+                className="ml-auto flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:mt-auto md:ml-0"
+              >
+                <LogOut className="size-4" /> Log out
+              </button>
+            )}
           </nav>
 
           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-4 md:px-6">
@@ -143,11 +151,6 @@ function AccountSection({ account }: { account?: Account }) {
         <span className="truncate text-sm text-muted-foreground">{account.email}</span>
       </Row>
       <PasswordRow account={account} />
-      <Row label="Log out" description="Sign out of Tasks on this device. Your data stays saved.">
-        <Button variant="secondary" size="sm" onClick={account.signOut}>
-          <LogOut /> Log out
-        </Button>
-      </Row>
     </>
   )
 }

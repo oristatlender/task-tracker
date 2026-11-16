@@ -3,7 +3,6 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { Account } from '@/lib/account'
 import { exportBackup, readBackup } from '@/lib/backup'
 import { cn } from '@/lib/utils'
-import { CARD_PRESETS, useCardView, type CardView } from '@/state/cardView'
 import { useFeature } from '@/state/features'
 import { useStore } from '@/state/store'
 import { useTheme, type ThemeMode } from '@/state/theme'
@@ -259,11 +258,6 @@ function PasswordRow({ account }: { account: Account }) {
 
 function Appearance() {
   const { mode, setMode } = useTheme()
-  const { view, setView } = useCardView()
-  const cardOptions: { value: CardView; label: string }[] = [
-    ...CARD_PRESETS.map((p) => ({ value: p.id as CardView, label: p.label })),
-    ...(view === 'custom' ? [{ value: 'custom' as CardView, label: 'Custom' }] : []),
-  ]
 
   return (
     <>
@@ -278,9 +272,6 @@ function Appearance() {
             { value: 'system', label: 'System' },
           ]}
         />
-      </Row>
-      <Row label="Card detail" description="How much each card on the board shows. Pick Custom from the Cards menu above the board.">
-        <Segmented<CardView> value={view} onChange={setView} options={cardOptions} />
       </Row>
     </>
   )

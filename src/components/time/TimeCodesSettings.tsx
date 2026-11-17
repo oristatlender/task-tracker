@@ -8,7 +8,7 @@ import { Button } from '../ui/button'
 import { Input, Label, Textarea } from '../ui/input'
 
 /*
-  Settings → Time codes. Your list of timesheet lines.
+  Settings → Time tracking → Time codes. Your list of timesheet lines.
   Add them one at a time, or paste/import a whole list from a spreadsheet.
   Codes you've logged time against can be archived (hidden from pickers) but not deleted,
   so past weeks still add up.
@@ -32,7 +32,7 @@ export function TimeCodesSettings() {
 
   return (
     <>
-      <h3 className="pb-1 text-base font-semibold">Time codes</h3>
+      <h3 className="pb-1 text-sm font-semibold">Time codes</h3>
       <p className="text-sm text-muted-foreground">
         Each code is one line on your timesheet: the time code, application, project and activity. Give it a short nickname so it's easy to spot. Then add codes to
         tasks (or to a project, so its new tasks get them automatically).

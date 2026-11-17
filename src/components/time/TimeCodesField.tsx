@@ -48,7 +48,7 @@ export function TimeCodesField({
         </div>
       )}
       {timeCodes.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">Add your codes in Settings → Time codes first.</p>
+        <p className="text-[11px] text-muted-foreground">Add your codes in Settings → Time tracking first.</p>
       ) : (
         available.length > 0 && (
           <Select value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])} className="h-8 text-muted-foreground">

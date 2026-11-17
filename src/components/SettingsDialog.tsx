@@ -17,7 +17,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: typeof Settings2 }[]
   { id: 'general', label: 'General', icon: Settings2 },
   { id: 'account', label: 'Account', icon: UserRound },
   { id: 'appearance', label: 'Appearance', icon: Palette },
-  { id: 'time', label: 'Time codes', icon: Clock },
+  { id: 'time', label: 'Time tracking', icon: Clock },
 ]
 
 /*
@@ -35,11 +35,7 @@ export function SettingsDialog({
   account?: Account
 }) {
   // Reopening Settings returns you to the section you were last on.
-  const [chosen, setSection] = useState<SettingsSection>('general')
-  const timeTracking = useFeature('timeTracking')
-  // Time codes only shows while the Time tracking feature is switched on.
-  const sections = SECTIONS.filter((s) => s.id !== 'time' || timeTracking.on)
-  const section = sections.some((s) => s.id === chosen) ? chosen : 'general'
+  const [section, setSection] = useState<SettingsSection>('general')
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -51,7 +47,7 @@ export function SettingsDialog({
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           {/* Section list: a column on desktop, a row of tabs on phones. */}
           <nav className="flex shrink-0 gap-0.5 overflow-x-auto border-b p-2 md:w-52 md:flex-col md:border-r md:border-b-0 md:p-3">
-            {sections.map(({ id, label, icon: Icon }) => (
+            {SECTIONS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 onClick={() => setSection(id)}
@@ -77,7 +73,7 @@ export function SettingsDialog({
             {section === 'general' && <General />}
             {section === 'account' && <AccountSection account={account} />}
             {section === 'appearance' && <Appearance />}
-            {section === 'time' && <TimeCodesSettings />}
+            {section === 'time' && <TimeTracking />}
           </div>
         </div>
       </DialogContent>
@@ -90,7 +86,6 @@ export function SettingsDialog({
 function General() {
   const store = useStore()
   const startHere = useFeature('startHere')
-  const timeTracking = useFeature('timeTracking')
   const fileRef = useRef<HTMLInputElement>(null)
   const synced = store.backend.kind === 'supabase'
 
@@ -99,12 +94,6 @@ function General() {
       <SectionTitle>General</SectionTitle>
       <Row label={startHere.label} description="Pick how much time you have and get one task to start with. Also shows size tags on cards.">
         <Switch checked={startHere.on} onChange={startHere.toggle} label={startHere.label} />
-      </Row>
-      <Row
-        label={`${timeTracking.label} (beta)`}
-        description="Add your timesheet codes, log time on tasks, and get a weekly summary to export. Adds a Time codes section here and a Timesheet page in the sidebar."
-      >
-        <Switch checked={timeTracking.on} onChange={timeTracking.toggle} label={timeTracking.label} />
       </Row>
 
       <SectionTitle className="pt-6">Your data</SectionTitle>
@@ -141,6 +130,26 @@ function General() {
           }}
         />
       </Row>
+    </>
+  )
+}
+
+function TimeTracking() {
+  const timeTracking = useFeature('timeTracking')
+  return (
+    <>
+      <SectionTitle>Time tracking</SectionTitle>
+      <Row
+        label={`${timeTracking.label} (beta)`}
+        description="Log time on tasks against your timesheet codes, and get a weekly summary to export. Adds a Timesheet page to the sidebar."
+      >
+        <Switch checked={timeTracking.on} onChange={timeTracking.toggle} label={timeTracking.label} />
+      </Row>
+      {timeTracking.on && (
+        <div className="pt-4">
+          <TimeCodesSettings />
+        </div>
+      )}
     </>
   )
 }

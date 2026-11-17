@@ -1,4 +1,4 @@
-import { Menu as MenuIcon, Plus, Search, Users, X } from 'lucide-react'
+import { Clock, Menu as MenuIcon, Plus, Search, Users, X } from 'lucide-react'
 import { htmlToText } from './RichText'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -16,6 +16,8 @@ import type { Account } from '@/lib/account'
 import { CompletedNote, TaskDialog, type JustCompleted } from './TaskDialog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+import { QuickLogDialog } from './time/QuickLogDialog'
+import { Timesheet } from './time/Timesheet'
 
 const SELECTED_KEY = 'selected-project'
 
@@ -40,6 +42,16 @@ export function Workspace({ account }: { account?: Account }) {
   const [navOpen, setNavOpen] = useState(false)
   const startHere = useFeature('startHere')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const timeTracking = useFeature('timeTracking')
+  const [timesheetOpen, setTimesheetOpen] = useState(false)
+  const showTimesheet = timeTracking.on && timesheetOpen
+  const [quickLogOpen, setQuickLogOpen] = useState(false)
+  // Picking a project (or All tasks) in the sidebar goes back to the board.
+  const select = (id: string | null) => {
+    setSelected(id)
+    setTimesheetOpen(false)
+  }
+  const sidebarTime = timeTracking.on ? { onOpenTimesheet: () => setTimesheetOpen(true), timesheetActive: showTimesheet } : {}
   useTheme() // keeps "System" theme following the computer while the app is open
 
   const project = projects.find((p) => p.id === selected) ?? null
@@ -106,7 +118,7 @@ export function Workspace({ account }: { account?: Account }) {
   return (
     <div className="flex h-full">
       <div className="hidden h-full md:block">
-        <Sidebar selected={project?.id ?? null} onSelect={setSelected} account={account} onOpenSettings={() => setSettingsOpen(true)} collapsible />
+        <Sidebar selected={project?.id ?? null} onSelect={select} account={account} onOpenSettings={() => setSettingsOpen(true)} collapsible {...sidebarTime} />
       </div>
 
       {/* Phone / narrow screens: sidebar slides in */}
@@ -118,9 +130,16 @@ export function Workspace({ account }: { account?: Account }) {
               <Sidebar
                 selected={project?.id ?? null}
                 onSelect={(id) => {
-                  setSelected(id)
+                  select(id)
                   setNavOpen(false)
                 }}
+                {...(timeTracking.on && {
+                  onOpenTimesheet: () => {
+                    setTimesheetOpen(true)
+                    setNavOpen(false)
+                  },
+                  timesheetActive: showTimesheet,
+                })}
                 account={account}
                 onOpenSettings={() => {
                   setNavOpen(false)
@@ -133,6 +152,10 @@ export function Workspace({ account }: { account?: Account }) {
       </AnimatePresence>
 
       <main className="flex min-w-0 flex-1 flex-col">
+        {showTimesheet ? (
+          <Timesheet onOpenTask={setOpenTask} onOpenNav={() => setNavOpen(true)} />
+        ) : (
+        <>
         <header className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-3 md:px-6 md:pt-5">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
             <MenuIcon />
@@ -168,6 +191,11 @@ export function Workspace({ account }: { account?: Account }) {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-9 pl-8" />
           </div>
+          {timeTracking.on && (
+            <Button variant="outline" onClick={() => setQuickLogOpen(true)} title="Log time for a meeting, admin, or any task">
+              <Clock /> Log time
+            </Button>
+          )}
           <Button onClick={newTask} title="New task (N)">
             <Plus /> New task
           </Button>
@@ -178,6 +206,8 @@ export function Workspace({ account }: { account?: Account }) {
         <div className="min-h-0 flex-1">
           <Board tasks={visible} projectId={project?.id ?? null} onOpenTask={setOpenTask} />
         </div>
+        </>
+        )}
       </main>
 
       <TaskDialog
@@ -192,6 +222,7 @@ export function Workspace({ account }: { account?: Account }) {
       />
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} account={account} />
+      {timeTracking.on && <QuickLogDialog open={quickLogOpen} onOpenChange={setQuickLogOpen} />}
 
       {/* If you close the window right after completing a task, the Undo note stays on the board for its last few seconds. */}
       {justCompleted && !openTask && (

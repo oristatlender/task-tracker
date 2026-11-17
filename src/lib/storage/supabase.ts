@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { DEFAULT_PROJECT_EMOJI, type AppData, type Project, type Task, type TaskImage } from '../types'
+import { DEFAULT_PROJECT_EMOJI, type AppData, type Project, type Task, type TaskImage, type TimeCode, type TimeEntry } from '../types'
 import { compressImage, newId } from '../utils'
 import type { StorageBackend } from './types'
 
@@ -33,6 +33,7 @@ type TaskRow = {
   images: TaskImage[]
   checklist: Task['checklist']
   comments: Task['comments']
+  time_code_ids: string[]
   position: number
   created_at: string
   updated_at: string
@@ -53,6 +54,7 @@ const toRow = (t: Task): TaskRow => ({
   images: t.images.map(({ url: _u, ...rest }) => rest),
   checklist: t.checklist,
   comments: t.comments,
+  time_code_ids: t.timeCodeIds,
   position: t.position,
   created_at: t.createdAt,
   updated_at: t.updatedAt,
@@ -73,9 +75,52 @@ const fromRow = (r: TaskRow): Task => ({
   images: r.images ?? [],
   checklist: r.checklist ?? [],
   comments: r.comments ?? [],
+  timeCodeIds: r.time_code_ids ?? [],
   position: r.position,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
+})
+
+type TimeCodeRow = { id: string; nickname: string; time_code: string; application: string; project: string; activity: string; archived: boolean; created_at: string }
+type TimeEntryRow = { id: string; date: string; minutes: number; time_code_id: string | null; task_id: string | null; note: string; created_at: string }
+
+const codeToRow = (c: TimeCode): TimeCodeRow => ({
+  id: c.id,
+  nickname: c.nickname,
+  time_code: c.timeCode,
+  application: c.application,
+  project: c.project,
+  activity: c.activity,
+  archived: c.archived,
+  created_at: c.createdAt,
+})
+const codeFromRow = (r: TimeCodeRow): TimeCode => ({
+  id: r.id,
+  nickname: r.nickname ?? '',
+  timeCode: r.time_code ?? '',
+  application: r.application ?? '',
+  project: r.project ?? '',
+  activity: r.activity ?? '',
+  archived: !!r.archived,
+  createdAt: r.created_at,
+})
+const entryToRow = (e: TimeEntry): TimeEntryRow => ({
+  id: e.id,
+  date: e.date,
+  minutes: e.minutes,
+  time_code_id: e.codeId,
+  task_id: e.taskId,
+  note: e.note,
+  created_at: e.createdAt,
+})
+const entryFromRow = (r: TimeEntryRow): TimeEntry => ({
+  id: r.id,
+  date: r.date,
+  minutes: r.minutes,
+  codeId: r.time_code_id,
+  taskId: r.task_id,
+  note: r.note ?? '',
+  createdAt: r.created_at,
 })
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
@@ -87,11 +132,17 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
   return {
     kind: 'supabase',
     async load(): Promise<AppData> {
-      const [projects, tasks] = await Promise.all([
+      const [projects, tasks, codes, entries] = await Promise.all([
         client.from('projects').select('*').order('created_at'),
         client.from('tasks').select('*').order('position'),
+        client.from('time_codes').select('*').order('created_at'),
+        client.from('time_entries').select('*').order('date'),
       ])
-      const ps = check(projects) as Array<{ id: string; name: string; description: string; emoji: string | null; created_at: string }>
+      const ps = check(projects) as Array<{ id: string; name: string; description: string; emoji: string | null; time_code_ids: string[] | null; created_at: string }>
+      // If the time-tracking database update hasn't been run yet, these tables don't exist.
+      // Carry on without them so the board still loads.
+      const timeCodes = codes.error ? [] : (codes.data as TimeCodeRow[]).map(codeFromRow)
+      const timeEntries = entries.error ? [] : (entries.data as TimeEntryRow[]).map(entryFromRow)
       const ts = (check(tasks) as TaskRow[]).map(fromRow)
 
       // Pictures are stored privately, so we ask Supabase for temporary viewing links.
@@ -103,8 +154,17 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
       }
 
       return {
-        projects: ps.map((p) => ({ id: p.id, name: p.name, description: p.description ?? '', emoji: p.emoji || DEFAULT_PROJECT_EMOJI, createdAt: p.created_at })),
+        projects: ps.map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description ?? '',
+          emoji: p.emoji || DEFAULT_PROJECT_EMOJI,
+          timeCodeIds: p.time_code_ids ?? [],
+          createdAt: p.created_at,
+        })),
         tasks: ts,
+        timeCodes,
+        timeEntries,
       }
     },
     async saveTask(task) {
@@ -120,7 +180,7 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
       check(
         await client
           .from('projects')
-          .upsert({ id: p.id, name: p.name, description: p.description, emoji: p.emoji, created_at: p.createdAt }),
+          .upsert({ id: p.id, name: p.name, description: p.description, emoji: p.emoji, time_code_ids: p.timeCodeIds, created_at: p.createdAt }),
       )
     },
     async deleteProject(id) {
@@ -137,6 +197,18 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
     },
     async deleteImage(image) {
       await client.storage.from(BUCKET).remove([image.src])
+    },
+    async saveTimeCodes(codes) {
+      if (codes.length) check(await client.from('time_codes').upsert(codes.map(codeToRow)))
+    },
+    async deleteTimeCode(id) {
+      check(await client.from('time_codes').delete().eq('id', id))
+    },
+    async saveTimeEntry(entry) {
+      check(await client.from('time_entries').upsert(entryToRow(entry)))
+    },
+    async deleteTimeEntry(id) {
+      check(await client.from('time_entries').delete().eq('id', id))
     },
   }
 }

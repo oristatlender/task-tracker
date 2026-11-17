@@ -93,6 +93,8 @@ export interface Task {
   images: TaskImage[]
   checklist: ChecklistItem[]
   comments: TaskComment[]
+  /** Time codes this task is billed to (ids of TimeCode). The first one is the default when logging time. */
+  timeCodeIds: string[]
   /** Sort order inside a column. Lower numbers appear higher. */
   position: number
   createdAt: string
@@ -104,12 +106,45 @@ export interface Project {
   name: string
   description: string
   emoji: string
+  /** Time codes new tasks in this project start with. */
+  timeCodeIds: string[]
+  createdAt: string
+}
+
+/*
+  Time tracking.
+  A TimeCode is one line you'd pick on your work timesheet: the time code (e.g. "WRK - Work Hours"),
+  application, project and activity, plus a short nickname so it's easy to recognise here.
+  A TimeEntry is a block of time ("1 hour on Tuesday") logged against a code, and usually a task.
+*/
+export interface TimeCode {
+  id: string
+  nickname: string
+  timeCode: string
+  application: string
+  project: string
+  activity: string
+  /** Archived codes are hidden from pickers but kept so old time still adds up. */
+  archived: boolean
+  createdAt: string
+}
+
+export interface TimeEntry {
+  id: string
+  date: string // YYYY-MM-DD
+  minutes: number
+  codeId: string | null
+  /** Empty for time that isn't about a task, like a meeting or admin. */
+  taskId: string | null
+  note: string
   createdAt: string
 }
 
 export interface AppData {
   projects: Project[]
   tasks: Task[]
+  timeCodes: TimeCode[]
+  timeEntries: TimeEntry[]
 }
 
 export const DEFAULT_PROJECT_EMOJI = '📁'

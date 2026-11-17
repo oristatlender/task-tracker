@@ -1,4 +1,4 @@
-import { Cloud, Download, HardDrive, LogOut, Palette, Settings2, Upload, UserRound } from 'lucide-react'
+import { Clock, Cloud, Download, HardDrive, LogOut, Palette, Settings2, Upload, UserRound } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import type { Account } from '@/lib/account'
 import { exportBackup, readBackup } from '@/lib/backup'
@@ -9,13 +9,15 @@ import { useTheme, type ThemeMode } from '@/state/theme'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input } from './ui/input'
+import { TimeCodesSettings } from './time/TimeCodesSettings'
 
-export type SettingsSection = 'general' | 'account' | 'appearance'
+export type SettingsSection = 'general' | 'account' | 'appearance' | 'time'
 
 const SECTIONS: { id: SettingsSection; label: string; icon: typeof Settings2 }[] = [
   { id: 'general', label: 'General', icon: Settings2 },
   { id: 'account', label: 'Account', icon: UserRound },
   { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'time', label: 'Time tracking', icon: Clock },
 ]
 
 /*
@@ -71,6 +73,7 @@ export function SettingsDialog({
             {section === 'general' && <General />}
             {section === 'account' && <AccountSection account={account} />}
             {section === 'appearance' && <Appearance />}
+            {section === 'time' && <TimeTracking />}
           </div>
         </div>
       </DialogContent>
@@ -101,7 +104,7 @@ function General() {
         </span>
       </Row>
       <Row label="Download backup" description="Save every project and task to a file on your computer.">
-        <Button variant="secondary" size="sm" onClick={() => exportBackup(store.projects, store.tasks)}>
+        <Button variant="secondary" size="sm" onClick={() => exportBackup(store.projects, store.tasks, store.timeCodes, store.timeEntries)}>
           <Download /> Download
         </Button>
       </Row>
@@ -127,6 +130,26 @@ function General() {
           }}
         />
       </Row>
+    </>
+  )
+}
+
+function TimeTracking() {
+  const timeTracking = useFeature('timeTracking')
+  return (
+    <>
+      <SectionTitle>Time tracking</SectionTitle>
+      <Row
+        label={`${timeTracking.label} (beta)`}
+        description="Log time on tasks against your timesheet codes, and get a weekly summary to export. Adds a Timesheet page to the sidebar."
+      >
+        <Switch checked={timeTracking.on} onChange={timeTracking.toggle} label={timeTracking.label} />
+      </Row>
+      {timeTracking.on && (
+        <div className="pt-4">
+          <TimeCodesSettings />
+        </div>
+      )}
     </>
   )
 }

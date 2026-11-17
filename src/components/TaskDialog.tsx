@@ -9,6 +9,8 @@ import { Input, Label, Select, Textarea } from './ui/input'
 import { RichTextEditor } from './RichText'
 import { useFeature } from '@/state/features'
 import { boardOrder, loadCollapsedColumns } from '@/lib/order'
+import { TimeCodesField } from './time/TimeCodesField'
+import { TaskTime } from './time/TaskTime'
 
 /*
   The full task view. Everything saves as you go: text fields save when you click away,
@@ -160,6 +162,7 @@ function TaskEditor({
   const [title, setTitle] = useState(task.title)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const startHere = useFeature('startHere')
+  const timeTracking = useFeature('timeTracking')
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -181,6 +184,7 @@ function TaskEditor({
             <RichTextEditor value={task.description} onSave={(description) => set({ description })} />
           </div>
 
+          {timeTracking.on && <TaskTime task={task} />}
           <Checklist task={task} set={set} />
           <Links task={task} set={set} />
           <Images task={task} set={set} />
@@ -203,7 +207,15 @@ function TaskEditor({
             </Select>
           </Field>
           <Field label="Project">
-            <Select value={task.projectId ?? ''} onChange={(e) => set({ projectId: e.target.value || null })}>
+            <Select
+              value={task.projectId ?? ''}
+              onChange={(e) => {
+                const projectId = e.target.value || null
+                // A task with no codes yet picks up its new project's default codes.
+                const defaults = projects.find((p) => p.id === projectId)?.timeCodeIds ?? []
+                set(task.timeCodeIds.length || !defaults.length ? { projectId } : { projectId, timeCodeIds: [...defaults] })
+              }}
+            >
               <option value="">No project</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -243,6 +255,7 @@ function TaskEditor({
               )}
             </div>
           </Field>
+          {timeTracking.on && <TimeCodesField label="Time codes" value={task.timeCodeIds} onChange={(timeCodeIds) => set({ timeCodeIds })} />}
           <ChipField
             label="Stakeholders"
             placeholder="Add a name + Enter"

@@ -1,0 +1,364 @@
+import { Archive, ArchiveRestore, ChevronDown, Download, FileUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import type { TimeCode } from '@/lib/types'
+import { DEFAULT_TIME_CODE, IMPORT_COLUMNS, codeName, downloadFile, friendly, readCodes, sameCode, type CodeDraft } from '@/lib/time'
+import { cn } from '@/lib/utils'
+import { useStore } from '@/state/store'
+import { Button } from '../ui/button'
+import { Input, Label, Textarea } from '../ui/input'
+
+/*
+  Settings → Time codes. Your list of timesheet lines.
+  Add them one at a time, or paste/import a whole list from a spreadsheet.
+  Codes you've logged time against can be archived (hidden from pickers) but not deleted,
+  so past weeks still add up.
+*/
+export function TimeCodesSettings() {
+  const { timeCodes, timeEntries, tasks, addTimeCodes, updateTimeCode, deleteTimeCode } = useStore()
+  const [mode, setMode] = useState<'list' | 'add' | 'import'>('list')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [showArchived, setShowArchived] = useState(false)
+
+  const usage = useMemo(() => {
+    const m = new Map<string, { tasks: number; minutes: number }>()
+    for (const c of timeCodes) m.set(c.id, { tasks: 0, minutes: 0 })
+    for (const t of tasks) t.timeCodeIds.forEach((id) => m.get(id) && m.get(id)!.tasks++)
+    for (const e of timeEntries) if (e.codeId && m.get(e.codeId)) m.get(e.codeId)!.minutes += e.minutes
+    return m
+  }, [timeCodes, tasks, timeEntries])
+
+  const active = timeCodes.filter((c) => !c.archived)
+  const archived = timeCodes.filter((c) => c.archived)
+
+  return (
+    <>
+      <h3 className="pb-1 text-base font-semibold">Time codes</h3>
+      <p className="text-sm text-muted-foreground">
+        Each code is one line on your timesheet: the time code, application, project and activity. Give it a short nickname so it's easy to spot. Then add codes to
+        tasks (or to a project, so its new tasks get them automatically).
+      </p>
+
+      <div className="flex flex-wrap gap-2 py-4">
+        <Button size="sm" onClick={() => (setMode('add'), setEditing(null))} disabled={mode === 'add'}>
+          <Plus /> Add code
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => (setMode('import'), setEditing(null))} disabled={mode === 'import'}>
+          <FileUp /> Import list
+        </Button>
+      </div>
+
+      {mode === 'add' && (
+        <CodeForm
+          onCancel={() => setMode('list')}
+          onSave={(draft) => {
+            addTimeCodes([draft])
+            setMode('list')
+          }}
+          existing={timeCodes}
+        />
+      )}
+      {mode === 'import' && <ImportCodes existing={timeCodes} onDone={() => setMode('list')} />}
+
+      {timeCodes.length === 0 && mode === 'list' && (
+        <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          No codes yet. Add one by hand, or import your list from a spreadsheet.
+        </div>
+      )}
+
+      <ul className="divide-y">
+        {active.map((c) =>
+          editing === c.id ? (
+            <li key={c.id} className="py-3">
+              <CodeForm
+                code={c}
+                existing={timeCodes}
+                onCancel={() => setEditing(null)}
+                onSave={(draft) => {
+                  updateTimeCode(c.id, draft)
+                  setEditing(null)
+                }}
+              />
+            </li>
+          ) : (
+            <CodeRow
+              key={c.id}
+              code={c}
+              usage={usage.get(c.id)}
+              onEdit={() => (setEditing(c.id), setMode('list'))}
+              onArchive={() => updateTimeCode(c.id, { archived: true })}
+              onDelete={() => deleteTimeCode(c.id)}
+            />
+          ),
+        )}
+      </ul>
+
+      {archived.length > 0 && (
+        <div className="pt-4">
+          <button onClick={() => setShowArchived((v) => !v)} className="flex cursor-pointer items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ChevronDown className={cn('size-4 transition-transform', !showArchived && '-rotate-90')} />
+            Archived ({archived.length})
+          </button>
+          {showArchived && (
+            <ul className="divide-y opacity-80">
+              {archived.map((c) => (
+                <CodeRow key={c.id} code={c} usage={usage.get(c.id)} onRestore={() => updateTimeCode(c.id, { archived: false })} onDelete={() => deleteTimeCode(c.id)} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+function CodeRow({
+  code,
+  usage,
+  onEdit,
+  onArchive,
+  onRestore,
+  onDelete,
+}: {
+  code: TimeCode
+  usage?: { tasks: number; minutes: number }
+  onEdit?: () => void
+  onArchive?: () => void
+  onRestore?: () => void
+  onDelete: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const hasTime = (usage?.minutes ?? 0) > 0
+  return (
+    <li className="group flex items-start gap-3 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{codeName(code)}</div>
+        <div className="mt-0.5 space-y-px text-xs text-muted-foreground">
+          {[code.timeCode, code.application, code.project, code.activity].filter(Boolean).map((part, i) => (
+            <div key={i} className="break-words">
+              {part}
+            </div>
+          ))}
+        </div>
+        {usage && (usage.tasks > 0 || hasTime) && (
+          <div className="mt-1 text-[11px] text-muted-foreground">
+            {usage.tasks > 0 && `On ${usage.tasks} task${usage.tasks === 1 ? '' : 's'}`}
+            {usage.tasks > 0 && hasTime && ' · '}
+            {hasTime && `${friendly(usage.minutes)} logged`}
+          </div>
+        )}
+      </div>
+      {confirming ? (
+        <div className="flex shrink-0 items-center gap-1.5 text-xs">
+          <span>Delete?</span>
+          <Button size="xs" variant="destructive" onClick={onDelete}>
+            Delete
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => setConfirming(false)}>
+            Cancel
+          </Button>
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
+          {onEdit && (
+            <IconButton label="Edit" onClick={onEdit}>
+              <Pencil />
+            </IconButton>
+          )}
+          {onArchive && (
+            <IconButton label="Archive (hide from pickers, keep its time)" onClick={onArchive}>
+              <Archive />
+            </IconButton>
+          )}
+          {onRestore && (
+            <IconButton label="Restore" onClick={onRestore}>
+              <ArchiveRestore />
+            </IconButton>
+          )}
+          {/* Codes with time logged can't be deleted, only archived, so past weeks still add up. */}
+          {!hasTime && (
+            <IconButton label="Delete" onClick={() => setConfirming(true)} danger>
+              <Trash2 />
+            </IconButton>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function IconButton({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={cn('cursor-pointer rounded-md p-1.5 hover:bg-accent hover:text-foreground [&_svg]:size-3.5', danger && 'hover:text-destructive')}
+    >
+      {children}
+    </button>
+  )
+}
+
+const FIELDS: { key: keyof CodeDraft; label: string; placeholder: string }[] = [
+  { key: 'nickname', label: 'Nickname', placeholder: 'e.g. Team admin' },
+  { key: 'timeCode', label: 'Time code', placeholder: DEFAULT_TIME_CODE },
+  { key: 'application', label: 'Application', placeholder: 'e.g. 12345 - Design' },
+  { key: 'project', label: 'Project', placeholder: 'e.g. PRJ-0001 - General Admin' },
+  { key: 'activity', label: 'Activity', placeholder: 'e.g. Administration' },
+]
+
+function CodeForm({ code, existing, onSave, onCancel }: { code?: TimeCode; existing: TimeCode[]; onSave: (d: CodeDraft) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState<CodeDraft>(() => ({
+    nickname: code?.nickname ?? '',
+    timeCode: code?.timeCode ?? existing[existing.length - 1]?.timeCode ?? DEFAULT_TIME_CODE,
+    application: code?.application ?? '',
+    project: code?.project ?? '',
+    activity: code?.activity ?? '',
+  }))
+  const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as CodeDraft
+  const empty = !trimmed.application && !trimmed.project && !trimmed.activity
+  const duplicate = existing.find((c) => c.id !== code?.id && sameCode(c, trimmed))
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!empty) onSave(trimmed)
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancel())}
+      data-escape-cancels
+      className="mb-4 space-y-3 rounded-lg border bg-secondary/30 p-4"
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {FIELDS.map((f, i) => (
+          <div key={f.key} className={cn('space-y-1', i === 0 && 'sm:col-span-2')}>
+            <Label htmlFor={`code-${f.key}`}>{f.label}</Label>
+            <Input
+              id={`code-${f.key}`}
+              autoFocus={i === 0}
+              value={draft[f.key]}
+              onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
+              placeholder={f.placeholder}
+              className="h-8 bg-background"
+            />
+          </div>
+        ))}
+      </div>
+      {duplicate && <p className="text-xs text-amber-700 dark:text-amber-300">You already have this code as “{codeName(duplicate)}”.</p>}
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button size="sm" type="submit" disabled={empty}>
+          {code ? 'Save' : 'Add code'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function ImportCodes({ existing, onDone }: { existing: TimeCode[]; onDone: () => void }) {
+  const { addTimeCodes } = useStore()
+  const [text, setText] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const { codes, usedHeader } = useMemo(() => readCodes(text), [text])
+  // Skip codes you already have, and repeats within the pasted list.
+  const fresh = codes.filter((c, i) => !existing.some((x) => sameCode(x, c)) && codes.findIndex((y) => sameCode(y, c)) === i)
+  const skipped = codes.length - fresh.length
+
+  const template = () =>
+    downloadFile(
+      'time-codes-template.csv',
+      [IMPORT_COLUMNS.join(','), 'Team admin,WRK - Work Hours,12345 - Example Application,PRJ-0001 - Example Project,Administration'].join('\r\n') + '\r\n',
+    )
+
+  return (
+    <div className="mb-4 space-y-3 rounded-lg border bg-secondary/30 p-4">
+      <div className="space-y-1">
+        <div className="text-sm font-medium">Import a list of codes</div>
+        <p className="text-xs text-muted-foreground">
+          Copy the rows from Excel or Google Sheets and paste them below, or choose a CSV file. If the first row has headings (like Application, Project, Activity) the
+          columns can be in any order. Without headings, use this order: {IMPORT_COLUMNS.join(', ')}.
+        </p>
+      </div>
+      <Textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={`${IMPORT_COLUMNS.join('\t')}\n…`}
+        className="min-h-28 bg-background font-mono text-xs"
+        autoFocus
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="xs" variant="secondary" onClick={() => fileRef.current?.click()}>
+          <FileUp /> Choose CSV file…
+        </Button>
+        <Button size="xs" variant="ghost" onClick={template}>
+          <Download /> Download a template
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".csv,.tsv,.txt,text/csv,text/plain"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) setText(await f.text())
+          }}
+        />
+      </div>
+
+      {text.trim() && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {codes.length === 0
+              ? "Couldn't find any codes in that. Check each row has at least an application, project or activity."
+              : `Found ${codes.length} code${codes.length === 1 ? '' : 's'}${usedHeader ? ' (using your headings)' : ''}.${skipped ? ` ${skipped} already in your list, so they'll be skipped.` : ''}`}
+          </p>
+          {fresh.length > 0 && (
+            <div className="scroll-thin max-h-56 overflow-auto rounded-md border bg-background">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-secondary">
+                  <tr>
+                    {IMPORT_COLUMNS.map((h) => (
+                      <th key={h} className="px-2 py-1.5 font-medium whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {fresh.map((c, i) => (
+                    <tr key={i} className="border-t align-top">
+                      <td className="px-2 py-1.5">{c.nickname || <span className="text-muted-foreground">{c.activity}</span>}</td>
+                      <td className="px-2 py-1.5">{c.timeCode}</td>
+                      <td className="px-2 py-1.5">{c.application}</td>
+                      <td className="px-2 py-1.5">{c.project}</td>
+                      <td className="px-2 py-1.5">{c.activity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          size="sm"
+          disabled={!fresh.length}
+          onClick={() => {
+            addTimeCodes(fresh)
+            onDone()
+          }}
+        >
+          Add {fresh.length || ''} code{fresh.length === 1 ? '' : 's'}
+        </Button>
+      </div>
+    </div>
+  )
+}

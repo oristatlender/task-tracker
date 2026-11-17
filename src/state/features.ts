@@ -8,6 +8,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 const FEATURES = {
   /** Pick how much time you have and get one task to start with. */
   startHere: { label: 'Start Here', defaultOn: true },
+  /** Time codes, logging time on tasks, and the weekly timesheet summary. Off until you try it. */
+  timeTracking: { label: 'Time tracking', defaultOn: false },
 } as const
 
 export type Feature = keyof typeof FEATURES

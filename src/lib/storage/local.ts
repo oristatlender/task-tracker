@@ -12,7 +12,8 @@ const store = createStore('task-tracker', 'data')
 const KEY = 'app-data'
 
 async function read(): Promise<AppData> {
-  return (await get<AppData>(KEY, store)) ?? { projects: [], tasks: [] }
+  const d = (await get<Partial<AppData>>(KEY, store)) ?? {}
+  return { projects: d.projects ?? [], tasks: d.tasks ?? [], timeCodes: d.timeCodes ?? [], timeEntries: d.timeEntries ?? [] }
 }
 
 // Writes are queued one after another so two quick saves can't overwrite each other.
@@ -41,7 +42,11 @@ export const localBackend: StorageBackend = {
   },
   saveTask: (task) => mutate((d) => upsert(d.tasks, strip(task))),
   saveTasks: (tasks) => mutate((d) => tasks.forEach((t) => upsert(d.tasks, strip(t)))),
-  deleteTask: (id) => mutate((d) => void (d.tasks = d.tasks.filter((t) => t.id !== id))),
+  deleteTask: (id) =>
+    mutate((d) => {
+      d.tasks = d.tasks.filter((t) => t.id !== id)
+      d.timeEntries.forEach((e) => e.taskId === id && (e.taskId = null))
+    }),
   saveProject: (p: Project) => mutate((d) => upsert(d.projects, p)),
   deleteProject: (id) =>
     mutate((d) => {
@@ -55,6 +60,14 @@ export const localBackend: StorageBackend = {
   async deleteImage() {
     // The picture lives inside the task itself, so removing it from the task is enough.
   },
+  saveTimeCodes: (codes) => mutate((d) => codes.forEach((c) => upsert(d.timeCodes, c))),
+  deleteTimeCode: (id) =>
+    mutate((d) => {
+      d.timeCodes = d.timeCodes.filter((c) => c.id !== id)
+      d.timeEntries.forEach((e) => e.codeId === id && (e.codeId = null))
+    }),
+  saveTimeEntry: (entry) => mutate((d) => upsert(d.timeEntries, entry)),
+  deleteTimeEntry: (id) => mutate((d) => void (d.timeEntries = d.timeEntries.filter((e) => e.id !== id))),
 }
 
 /** Don't store the display-only `url` field twice. */

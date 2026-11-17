@@ -1,4 +1,4 @@
-import { HardDrive, LayoutGrid, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
+import { Clock, HardDrive, LayoutGrid, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { initials, type Account } from '@/lib/account'
 import type { Project } from '@/lib/types'
@@ -30,12 +30,17 @@ export function Sidebar({
   account,
   onOpenSettings,
   collapsible = false,
+  onOpenTimesheet,
+  timesheetActive = false,
 }: {
   selected: string | null
   onSelect: (id: string | null) => void
   account?: Account
   onOpenSettings: () => void
   collapsible?: boolean
+  /** Shown only while the Time tracking feature is on. */
+  onOpenTimesheet?: () => void
+  timesheetActive?: boolean
 }) {
   const [pinned, setPinned] = useState(() => {
     try {
@@ -119,7 +124,10 @@ export function Sidebar({
       </div>
 
       <div className={cn('scroll-thin w-64 flex-1 space-y-0.5 overflow-x-hidden px-2', expanded ? 'overflow-y-auto' : 'overflow-y-hidden')}>
-        <NavItem active={selected === null} onClick={() => onSelect(null)} label="All tasks" fade={fade} />
+        <NavItem active={selected === null && !timesheetActive} onClick={() => onSelect(null)} label="All tasks" fade={fade} />
+        {onOpenTimesheet && (
+          <NavItem active={timesheetActive} onClick={onOpenTimesheet} label="Timesheet" icon={<Clock className="size-4 text-muted-foreground" />} fade={fade} />
+        )}
 
         <div className="relative flex items-center justify-between px-2 pt-5 pb-1">
           {/* In the collapsed rail, a short line stands in for the "Projects" heading. */}
@@ -146,7 +154,7 @@ export function Sidebar({
         {projects.map((p) => (
           <NavItem
             key={p.id}
-            active={selected === p.id}
+            active={selected === p.id && !timesheetActive}
             onClick={() => onSelect(p.id)}
             label={p.name}
             emoji={p.emoji}
@@ -216,6 +224,7 @@ function NavItem({
   onClick,
   label,
   emoji,
+  icon,
   menu,
   fade,
 }: {
@@ -224,6 +233,7 @@ function NavItem({
   onClick: () => void
   label: string
   emoji?: string
+  icon?: React.ReactNode
   menu?: React.ReactNode
 }) {
   return (
@@ -240,7 +250,7 @@ function NavItem({
       )}
     >
       <span className="flex w-6 shrink-0 items-center justify-center text-base leading-none">
-        {emoji ?? <LayoutGrid className="size-4 text-muted-foreground" />}
+        {emoji ?? icon ?? <LayoutGrid className="size-4 text-muted-foreground" />}
       </span>
       <span className={cn('flex-1 truncate', fade)}>{label}</span>
       {menu && <span className={cn('flex items-center', fade)}>{menu}</span>}

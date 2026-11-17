@@ -5,6 +5,8 @@ import { useStore } from '@/state/store'
 import { Button } from './ui/button'
 import { Dialog, DialogContent } from './ui/dialog'
 import { Input, Label, Textarea } from './ui/input'
+import { TimeCodesField } from './time/TimeCodesField'
+import { useFeature } from '@/state/features'
 
 /** Create or edit a project (the "epic" that groups tasks). */
 export function ProjectDialog({
@@ -33,12 +35,14 @@ function ProjectForm({ project, onClose, onCreated }: { project?: Project; onClo
   const [name, setName] = useState(project?.name ?? '')
   const [description, setDescription] = useState(project?.description ?? '')
   const [emoji, setEmoji] = useState(project?.emoji ?? DEFAULT_PROJECT_EMOJI)
+  const [timeCodeIds, setTimeCodeIds] = useState(project?.timeCodeIds ?? [])
+  const timeTracking = useFeature('timeTracking')
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    if (project) updateProject(project.id, { name: name.trim(), description, emoji })
-    else onCreated?.(createProject({ name: name.trim(), description, emoji }))
+    if (project) updateProject(project.id, { name: name.trim(), description, emoji, timeCodeIds })
+    else onCreated?.(createProject({ name: name.trim(), description, emoji, timeCodeIds }))
     onClose()
   }
 
@@ -57,6 +61,14 @@ function ProjectForm({ project, onClose, onCreated }: { project?: Project; onClo
         <Label htmlFor="pdesc">Description</Label>
         <Textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this project about?" />
       </div>
+      {timeTracking.on && (
+        <TimeCodesField
+          label="Default time codes"
+          value={timeCodeIds}
+          onChange={setTimeCodeIds}
+          hint="New tasks in this project start with these codes. Tasks you already have keep their own."
+        />
+      )}
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onClose}>
           Cancel

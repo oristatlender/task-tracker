@@ -1,11 +1,17 @@
-import type { AppData, Project, Task, TimeCode, TimeEntry } from './types'
+import type { AppData, Project, ProjectGroup, Task, TimeCode, TimeEntry } from './types'
 import { blobToDataUrl } from './utils'
 
 /*
   Backups are a single .json file with all your projects and tasks (pictures included).
   Handy for safekeeping, and for moving from browser storage to the hosted database.
 */
-export async function exportBackup(projects: Project[], tasks: Task[], timeCodes: TimeCode[] = [], timeEntries: TimeEntry[] = []) {
+export async function exportBackup(
+  projects: Project[],
+  tasks: Task[],
+  timeCodes: TimeCode[] = [],
+  timeEntries: TimeEntry[] = [],
+  projectGroups: ProjectGroup[] = [],
+) {
   const withImages = await Promise.all(
     tasks.map(async (t) => ({
       ...t,
@@ -25,6 +31,7 @@ export async function exportBackup(projects: Project[], tasks: Task[], timeCodes
     version: 1,
     exportedAt: new Date().toISOString(),
     projects,
+    projectGroups,
     tasks: withImages,
     timeCodes,
     timeEntries,
@@ -40,5 +47,5 @@ export async function exportBackup(projects: Project[], tasks: Task[], timeCodes
 export async function readBackup(file: File): Promise<AppData> {
   const data = JSON.parse(await file.text())
   if (!Array.isArray(data?.projects) || !Array.isArray(data?.tasks)) throw new Error('Not a task backup file')
-  return { projects: data.projects, tasks: data.tasks, timeCodes: data.timeCodes ?? [], timeEntries: data.timeEntries ?? [] }
+  return { projects: data.projects, projectGroups: data.projectGroups ?? [], tasks: data.tasks, timeCodes: data.timeCodes ?? [], timeEntries: data.timeEntries ?? [] }
 }

@@ -13,7 +13,7 @@ const KEY = 'app-data'
 
 async function read(): Promise<AppData> {
   const d = (await get<Partial<AppData>>(KEY, store)) ?? {}
-  return { projects: d.projects ?? [], tasks: d.tasks ?? [], timeCodes: d.timeCodes ?? [], timeEntries: d.timeEntries ?? [] }
+  return { projects: d.projects ?? [], projectGroups: d.projectGroups ?? [], tasks: d.tasks ?? [], timeCodes: d.timeCodes ?? [], timeEntries: d.timeEntries ?? [] }
 }
 
 // Writes are queued one after another so two quick saves can't overwrite each other.
@@ -48,6 +48,13 @@ export const localBackend: StorageBackend = {
       d.timeEntries.forEach((e) => e.taskId === id && (e.taskId = null))
     }),
   saveProject: (p: Project) => mutate((d) => upsert(d.projects, p)),
+  saveProjects: (ps) => mutate((d) => ps.forEach((p) => upsert(d.projects, p))),
+  saveProjectGroups: (gs) => mutate((d) => gs.forEach((g) => upsert(d.projectGroups, g))),
+  deleteProjectGroup: (id) =>
+    mutate((d) => {
+      d.projectGroups = d.projectGroups.filter((g) => g.id !== id)
+      d.projects.forEach((p) => p.groupId === id && (p.groupId = null))
+    }),
   deleteProject: (id) =>
     mutate((d) => {
       d.projects = d.projects.filter((p) => p.id !== id)

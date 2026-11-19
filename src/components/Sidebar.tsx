@@ -1,4 +1,4 @@
-import { Clock, HardDrive, LayoutGrid, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Settings, Trash2 } from 'lucide-react'
+import { Clock, HardDrive, LayoutGrid, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { initials, type Account } from '@/lib/account'
 import type { Project } from '@/lib/types'
@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Logo } from './Logo'
 import { ProjectDialog } from './ProjectDialog'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from './ui/dropdown'
+import { SidebarProjects } from './SidebarProjects'
 
 const PINNED_KEY = 'sidebar-pinned'
 const RAIL = 56 // collapsed width in px
@@ -91,7 +91,6 @@ export function Sidebar({
   const fade = cn('transition-opacity duration-100', expanded ? 'opacity-100' : 'pointer-events-none opacity-0')
 
   const store = useStore()
-  const { projects } = store
   const [editing, setEditing] = useState<Project | 'new' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
 
@@ -129,57 +128,16 @@ export function Sidebar({
           <NavItem active={timesheetActive} onClick={onOpenTimesheet} label="Timesheet" icon={<Clock className="size-4 text-muted-foreground" />} fade={fade} />
         )}
 
-        <div className="relative flex items-center justify-between px-2 pt-5 pb-1">
-          {/* In the collapsed rail, a short line stands in for the "Projects" heading. */}
-          <span className={cn('absolute top-[26px] left-4 h-px w-6 bg-border transition-opacity', expanded ? 'opacity-0' : 'opacity-100')} />
-          <span className={cn('text-xs font-medium text-muted-foreground', fade)}>Projects</span>
-          <button
-            onClick={() => setEditing('new')}
-            className={cn('cursor-pointer rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground', fade)}
-            aria-label="New project"
-          >
-            <Plus className="size-3.5" />
-          </button>
-        </div>
-
-        {projects.length === 0 && expanded && (
-          <button
-            onClick={() => setEditing('new')}
-            className="w-full cursor-pointer rounded-md border border-dashed px-3 py-3 text-left text-xs text-muted-foreground hover:bg-accent"
-          >
-            Group related tasks under a project, like stories under an epic. <span className="text-foreground underline">Create one</span>
-          </button>
-        )}
-
-        {projects.map((p) => (
-          <NavItem
-            key={p.id}
-            active={selected === p.id && !timesheetActive}
-            onClick={() => onSelect(p.id)}
-            label={p.name}
-            emoji={p.emoji}
-            fade={fade}
-            menu={
-              <Menu onOpenChange={trackMenu}>
-                <MenuTrigger
-                  onClick={(e) => e.stopPropagation()}
-                  className="cursor-pointer rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus:opacity-100 data-[state=open]:opacity-100"
-                  aria-label={`${p.name} options`}
-                >
-                  <MoreHorizontal className="size-4" />
-                </MenuTrigger>
-                <MenuContent>
-                  <MenuItem onSelect={() => setEditing(p)}>
-                    <Pencil /> Edit project
-                  </MenuItem>
-                  <MenuItem destructive onSelect={() => setConfirmDelete(p)}>
-                    <Trash2 /> Delete project
-                  </MenuItem>
-                </MenuContent>
-              </Menu>
-            }
-          />
-        ))}
+        <SidebarProjects
+          selected={timesheetActive ? null : selected}
+          onSelect={onSelect}
+          expanded={expanded}
+          fade={fade}
+          trackMenu={trackMenu}
+          onNewProject={() => setEditing('new')}
+          onEditProject={setEditing}
+          onDeleteProject={setConfirmDelete}
+        />
       </div>
 
       <AccountBlock account={account} onOpenSettings={onOpenSettings} fade={fade} />

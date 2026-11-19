@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ChevronDown, Download, FileUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ChevronDown, Copy, Download, FileUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { TimeCode } from '@/lib/types'
 import { DEFAULT_TIME_CODE, IMPORT_COLUMNS, codeName, downloadFile, friendly, readCodes, sameCode, type CodeDraft } from '@/lib/time'
@@ -18,6 +18,8 @@ export function TimeCodesSettings() {
   const { timeCodes, timeEntries, tasks, addTimeCodes, updateTimeCode, deleteTimeCode } = useStore()
   const [mode, setMode] = useState<'list' | 'add' | 'import'>('list')
   const [editing, setEditing] = useState<string | null>(null)
+  // When duplicating, the new code's form starts filled in with a copy of this one.
+  const [copyOf, setCopyOf] = useState<TimeCode | null>(null)
   const [showArchived, setShowArchived] = useState(false)
 
   const usage = useMemo(() => {
@@ -40,7 +42,7 @@ export function TimeCodesSettings() {
       </p>
 
       <div className="flex flex-wrap gap-2 py-4">
-        <Button size="sm" onClick={() => (setMode('add'), setEditing(null))} disabled={mode === 'add'}>
+        <Button size="sm" onClick={() => (setMode('add'), setEditing(null), setCopyOf(null))} disabled={mode === 'add'}>
           <Plus /> Add code
         </Button>
         <Button size="sm" variant="secondary" onClick={() => (setMode('import'), setEditing(null))} disabled={mode === 'import'}>
@@ -50,6 +52,8 @@ export function TimeCodesSettings() {
 
       {mode === 'add' && (
         <CodeForm
+          key={copyOf?.id ?? 'new'}
+          copyOf={copyOf ?? undefined}
           onCancel={() => setMode('list')}
           onSave={(draft) => {
             addTimeCodes([draft])
@@ -86,6 +90,7 @@ export function TimeCodesSettings() {
               code={c}
               usage={usage.get(c.id)}
               onEdit={() => (setEditing(c.id), setMode('list'))}
+              onDuplicate={() => (setCopyOf(c), setEditing(null), setMode('add'))}
               onArchive={() => updateTimeCode(c.id, { archived: true })}
               onDelete={() => deleteTimeCode(c.id)}
             />
@@ -116,6 +121,7 @@ function CodeRow({
   code,
   usage,
   onEdit,
+  onDuplicate,
   onArchive,
   onRestore,
   onDelete,
@@ -123,6 +129,7 @@ function CodeRow({
   code: TimeCode
   usage?: { tasks: number; minutes: number }
   onEdit?: () => void
+  onDuplicate?: () => void
   onArchive?: () => void
   onRestore?: () => void
   onDelete: () => void
@@ -165,6 +172,11 @@ function CodeRow({
               <Pencil />
             </IconButton>
           )}
+          {onDuplicate && (
+            <IconButton label="Duplicate (start a new code from this one)" onClick={onDuplicate}>
+              <Copy />
+            </IconButton>
+          )}
           {onArchive && (
             <IconButton label="Archive (hide from pickers, keep its time)" onClick={onArchive}>
               <Archive />
@@ -205,14 +217,17 @@ function withCurrent(options: readonly string[], current: string) {
   return current && !options.includes(current) ? [current, ...options] : [...options]
 }
 
-function CodeForm({ code, existing, onSave, onCancel }: { code?: TimeCode; existing: TimeCode[]; onSave: (d: CodeDraft) => void; onCancel: () => void }) {
-  const [draft, setDraft] = useState<CodeDraft>(() => ({
-    nickname: code?.nickname ?? '',
-    timeCode: code?.timeCode ?? DEFAULT_TIME_CODE,
-    application: code?.application ?? '',
-    project: code?.project ?? '',
-    activity: code?.activity ?? '',
-  }))
+function CodeForm({ code, copyOf, existing, onSave, onCancel }: { code?: TimeCode; copyOf?: TimeCode; existing: TimeCode[]; onSave: (d: CodeDraft) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState<CodeDraft>(() => {
+    const from = code ?? copyOf
+    return {
+      nickname: code ? code.nickname : copyOf?.nickname ? `${copyOf.nickname} (copy)` : '',
+      timeCode: from?.timeCode ?? DEFAULT_TIME_CODE,
+      application: from?.application ?? '',
+      project: from?.project ?? '',
+      activity: from?.activity ?? '',
+    }
+  })
   const set = (patch: Partial<CodeDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const vacation = isVacation(draft.timeCode)
   const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as CodeDraft

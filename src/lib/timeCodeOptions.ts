@@ -67,3 +67,57 @@ export const ALL_PROJECTS_2026 = PROJECT_GROUPS_2026.flatMap((g) => g.projects)
 export const SUGGESTED_APPLICATION: Record<string, string> = {
   'BC#9949 - VCGUX General Admin [1]': '24971',
 }
+
+/*
+  What each admin code is for, from the "VCGUX General Administration Business Case Code Use Cases"
+  sheet. Shown in the code form so it's easier to pick the right project + activity.
+  Only these two codes have guidance so far; add more here as you get it.
+*/
+export interface ProjectGuide {
+  /** One or two lines about when to use the project code. */
+  about: string
+  /** The activities the sheet lists for this code, each with what counts as that activity. */
+  activities: Partial<Record<(typeof ACTIVITY_OPTIONS)[number], string[]>>
+}
+
+export const PROJECT_GUIDES: Record<string, ProjectGuide> = {
+  'BC#9949 - VCGUX General Admin [1]': {
+    about: 'General work that isn’t part of a project. Use application 24971 with this code.',
+    activities: {
+      Administration: [
+        'CXO all-hands, mingles, design shares and other VCG/CXO non-design gatherings',
+        'Yearly goals and accomplishments',
+        'Design consultancy support, vendor meetings, India/US org-level activities',
+        'Getting tech support',
+        'Other general admin: email, non-project documents, etc.',
+        'Volunteer time',
+      ],
+      'Planning, Tracking & Mgmt': [
+        'Hiring and HR activities',
+        'Reviewing and researching candidates',
+        'Interviewing and onboarding',
+        'Team and 1:1 meetings that aren’t about a project',
+      ],
+      'Training Conference': [
+        'VZ Learning and Development training',
+        'Conference or meeting travel not tied to a project',
+        'Any AI-related training',
+      ],
+    },
+  },
+  'BC#9953 - VCGUX CX Strtgy & Rqrmnts [1]': {
+    about:
+      'Only for work on projects that don’t have their own BC code yet. Once a project gets its own code, switch to that one. Detail Design isn’t allowed with this code.',
+    activities: {
+      'Planning, Tracking & Mgmt': [
+        'Data readouts not tied to a specific project (e.g. CMI readouts)',
+        'Meetings where you listen in on projects for awareness (CXO Experience Share, Interlock, etc.)',
+        'Meetings updating other teams on project timing or progress',
+      ],
+      'Requirements Definition & General Design': [
+        'Creating, customizing and managing backlog or library components, or making workflows more efficient',
+        'Exploratory or anticipatory design for proposed work that doesn’t have a billing code yet',
+      ],
+    },
+  },
+}

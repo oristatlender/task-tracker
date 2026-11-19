@@ -5,7 +5,7 @@ import { DEFAULT_TIME_CODE, IMPORT_COLUMNS, codeName, downloadFile, friendly, re
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Button } from '../ui/button'
-import { ACTIVITY_OPTIONS, ALL_PROJECTS_2026, PROJECT_GROUPS_2026, SUGGESTED_APPLICATION, TIME_CODE_OPTIONS, isVacation } from '@/lib/timeCodeOptions'
+import { ACTIVITY_OPTIONS, ALL_PROJECTS_2026, PROJECT_GROUPS_2026, PROJECT_GUIDES, type ProjectGuide, SUGGESTED_APPLICATION, TIME_CODE_OPTIONS, isVacation } from '@/lib/timeCodeOptions'
 import { Input, Label, Select, Textarea } from '../ui/input'
 
 /*
@@ -235,6 +235,7 @@ function CodeForm({ code, copyOf, existing, onSave, onCancel }: { code?: TimeCod
   const final: CodeDraft = vacation ? { ...trimmed, application: '', project: '', activity: '' } : trimmed
   const empty = !vacation && !final.application && !final.project && !final.activity
   const duplicate = existing.find((c) => c.id !== code?.id && sameCode(c, final))
+  const guide = PROJECT_GUIDES[draft.project]
   const oldProject = draft.project && !ALL_PROJECTS_2026.includes(draft.project) ? draft.project : ''
 
   return (
@@ -307,6 +308,7 @@ function CodeForm({ code, copyOf, existing, onSave, onCancel }: { code?: TimeCod
                   </optgroup>
                 ))}
               </Select>
+              {guide && <p className="pt-0.5 text-xs text-muted-foreground">{guide.about}</p>}
             </div>
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="code-activity">Activity</Label>
@@ -316,6 +318,7 @@ function CodeForm({ code, copyOf, existing, onSave, onCancel }: { code?: TimeCod
                   <option key={o}>{o}</option>
                 ))}
               </Select>
+              {guide && <ActivityGuide guide={guide} value={draft.activity} onPick={(activity) => set({ activity })} />}
             </div>
           </>
         )}
@@ -330,6 +333,45 @@ function CodeForm({ code, copyOf, existing, onSave, onCancel }: { code?: TimeCod
         </Button>
       </div>
     </form>
+  )
+}
+
+/**
+  For codes with guidance (the admin codes), list which activities go with them and what each one covers.
+  Click one to pick it. Warns when the chosen activity isn't one the sheet lists for this code.
+*/
+function ActivityGuide({ guide, value, onPick }: { guide: ProjectGuide; value: string; onPick: (activity: string) => void }) {
+  const entries = Object.entries(guide.activities) as [string, string[]][]
+  const notListed = value && !entries.some(([a]) => a === value)
+  return (
+    <div className="space-y-1.5 pt-1.5">
+      {notListed && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          The admin sheet doesn't list “{value}” for this code. It lists {entries.map(([a]) => a).join(' and ').replace(/ and (?=.* and )/g, ', ')}.
+        </p>
+      )}
+      <div className="text-xs font-medium text-muted-foreground">What goes under each activity for this code</div>
+      <div className="grid gap-1.5">
+        {entries.map(([activity, examples]) => (
+          <button
+            key={activity}
+            type="button"
+            onClick={() => onPick(activity)}
+            className={cn(
+              'cursor-pointer rounded-md border bg-background px-3 py-2 text-left transition-colors hover:border-ring/60',
+              value === activity && 'border-ring ring-[3px] ring-ring/20',
+            )}
+          >
+            <div className="text-xs font-medium">{activity}</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+              {examples.map((e) => (
+                <li key={e}>{e}</li>
+              ))}
+            </ul>
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

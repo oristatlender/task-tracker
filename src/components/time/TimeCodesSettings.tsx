@@ -5,7 +5,8 @@ import { DEFAULT_TIME_CODE, IMPORT_COLUMNS, codeName, downloadFile, friendly, re
 import { cn } from '@/lib/utils'
 import { useStore } from '@/state/store'
 import { Button } from '../ui/button'
-import { Input, Label, Textarea } from '../ui/input'
+import { ACTIVITY_OPTIONS, ALL_PROJECTS_2026, PROJECT_GROUPS_2026, SUGGESTED_APPLICATION, TIME_CODE_OPTIONS, isVacation } from '@/lib/timeCodeOptions'
+import { Input, Label, Select, Textarea } from '../ui/input'
 
 /*
   Settings → Time tracking → Time codes. Your list of timesheet lines.
@@ -199,50 +200,110 @@ function IconButton({ label, onClick, danger, children }: { label: string; onCli
   )
 }
 
-const FIELDS: { key: keyof CodeDraft; label: string; placeholder: string }[] = [
-  { key: 'nickname', label: 'Nickname', placeholder: 'e.g. Team admin' },
-  { key: 'timeCode', label: 'Time code', placeholder: DEFAULT_TIME_CODE },
-  { key: 'application', label: 'Application', placeholder: 'e.g. 12345 - Design' },
-  { key: 'project', label: 'Project', placeholder: 'e.g. PRJ-0001 - General Admin' },
-  { key: 'activity', label: 'Activity', placeholder: 'e.g. Administration' },
-]
+/** A dropdown that also shows a value from before the lists existed, so editing an old code never loses it. */
+function withCurrent(options: readonly string[], current: string) {
+  return current && !options.includes(current) ? [current, ...options] : [...options]
+}
 
 function CodeForm({ code, existing, onSave, onCancel }: { code?: TimeCode; existing: TimeCode[]; onSave: (d: CodeDraft) => void; onCancel: () => void }) {
   const [draft, setDraft] = useState<CodeDraft>(() => ({
     nickname: code?.nickname ?? '',
-    timeCode: code?.timeCode ?? existing[existing.length - 1]?.timeCode ?? DEFAULT_TIME_CODE,
+    timeCode: code?.timeCode ?? DEFAULT_TIME_CODE,
     application: code?.application ?? '',
     project: code?.project ?? '',
     activity: code?.activity ?? '',
   }))
+  const set = (patch: Partial<CodeDraft>) => setDraft((d) => ({ ...d, ...patch }))
+  const vacation = isVacation(draft.timeCode)
   const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as CodeDraft
-  const empty = !trimmed.application && !trimmed.project && !trimmed.activity
-  const duplicate = existing.find((c) => c.id !== code?.id && sameCode(c, trimmed))
+  // Vacation is just hours, so the other parts are left blank.
+  const final: CodeDraft = vacation ? { ...trimmed, application: '', project: '', activity: '' } : trimmed
+  const empty = !vacation && !final.application && !final.project && !final.activity
+  const duplicate = existing.find((c) => c.id !== code?.id && sameCode(c, final))
+  const oldProject = draft.project && !ALL_PROJECTS_2026.includes(draft.project) ? draft.project : ''
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (!empty) onSave(trimmed)
+        if (!empty) onSave(final)
       }}
       onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancel())}
       data-escape-cancels
       className="mb-4 space-y-3 rounded-lg border bg-secondary/30 p-4"
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        {FIELDS.map((f, i) => (
-          <div key={f.key} className={cn('space-y-1', i === 0 && 'sm:col-span-2')}>
-            <Label htmlFor={`code-${f.key}`}>{f.label}</Label>
-            <Input
-              id={`code-${f.key}`}
-              autoFocus={i === 0}
-              value={draft[f.key]}
-              onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-              placeholder={f.placeholder}
-              className="h-8 bg-background"
-            />
-          </div>
-        ))}
+        <div className="space-y-1">
+          <Label htmlFor="code-nickname">Nickname</Label>
+          <Input
+            id="code-nickname"
+            autoFocus
+            value={draft.nickname}
+            onChange={(e) => set({ nickname: e.target.value })}
+            placeholder={vacation ? 'Vacation' : 'e.g. Team admin'}
+            className="h-8 bg-background"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="code-timeCode">Time code</Label>
+          <Select id="code-timeCode" value={draft.timeCode} onChange={(e) => set({ timeCode: e.target.value })} className="h-8 bg-background">
+            {withCurrent(TIME_CODE_OPTIONS, draft.timeCode).map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </Select>
+        </div>
+        {vacation ? (
+          <p className="text-xs text-muted-foreground sm:col-span-2">Vacation doesn't need an application, project or activity. Just log the hours against this code.</p>
+        ) : (
+          <>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="code-application">Application</Label>
+              <Input
+                id="code-application"
+                value={draft.application}
+                onChange={(e) => set({ application: e.target.value })}
+                placeholder="e.g. 24971"
+                className="h-8 bg-background"
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="code-project">Project (business case)</Label>
+              <Select
+                id="code-project"
+                value={draft.project}
+                onChange={(e) => {
+                  const project = e.target.value
+                  const app = SUGGESTED_APPLICATION[project]
+                  set({ project, ...(app && !draft.application.trim() ? { application: app } : {}) })
+                }}
+                className="h-8 bg-background"
+              >
+                <option value="">Choose a project…</option>
+                {oldProject && (
+                  <optgroup label="Current value">
+                    <option>{oldProject}</option>
+                  </optgroup>
+                )}
+                {PROJECT_GROUPS_2026.map((g) => (
+                  <optgroup key={g.label} label={g.note ? `${g.label} (${g.note})` : g.label}>
+                    {g.projects.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="code-activity">Activity</Label>
+              <Select id="code-activity" value={draft.activity} onChange={(e) => set({ activity: e.target.value })} className="h-8 bg-background">
+                <option value="">Choose an activity…</option>
+                {withCurrent(ACTIVITY_OPTIONS, draft.activity).map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </Select>
+            </div>
+          </>
+        )}
       </div>
       {duplicate && <p className="text-xs text-amber-700 dark:text-amber-300">You already have this code as “{codeName(duplicate)}”.</p>}
       <div className="flex justify-end gap-2">

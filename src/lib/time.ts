@@ -1,3 +1,4 @@
+import { WORK, isVacation } from './timeCodeOptions'
 import type { Project, Task, TimeCode, TimeEntry } from './types'
 
 /*
@@ -82,6 +83,7 @@ export function dayLabel(iso: string, style: 'short' | 'long' = 'short') {
 /** The name shown for a code in lists: the nickname, or its activity if there's no nickname. */
 export function codeName(c: TimeCode | undefined) {
   if (!c) return 'No code'
+  if (isVacation(c.timeCode)) return c.nickname || 'Vacation'
   return c.nickname || c.activity || c.project || c.application || 'Untitled code'
 }
 
@@ -99,7 +101,7 @@ export function sameCode(a: Pick<TimeCode, 'timeCode' | 'application' | 'project
 /* ---------- Importing a list of codes ---------- */
 
 export type CodeDraft = Pick<TimeCode, 'nickname' | 'timeCode' | 'application' | 'project' | 'activity'>
-export const DEFAULT_TIME_CODE = 'WRK - Work Hours'
+export const DEFAULT_TIME_CODE = WORK
 
 /** The column order assumed when the pasted rows have no header row. Also the template's order. */
 export const IMPORT_COLUMNS = ['Nickname', 'Time code', 'Application', 'Project', 'Activity'] as const
@@ -167,7 +169,7 @@ export function readCodes(text: string): { codes: CodeDraft[]; usedHeader: boole
       if (!c.timeCode) c.timeCode = DEFAULT_TIME_CODE
       return c
     })
-    .filter((c) => c.application || c.project || c.activity)
+    .filter((c) => isVacation(c.timeCode) || c.application || c.project || c.activity)
   return { codes, usedHeader }
 }
 

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { DEFAULT_PROJECT_EMOJI, type AppData, type Project, type Task, type TaskImage, type TimeCode, type TimeEntry } from '../types'
+import { DEFAULT_PROJECT_EMOJI, type AppData, type Project, type ProjectGroup, type Task, type TaskImage, type TimeCode, type TimeEntry } from '../types'
 import { compressImage, newId } from '../utils'
 import type { StorageBackend } from './types'
 
@@ -128,17 +128,49 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
   return res.data
 }
 
+type ProjectRow = {
+  id: string
+  name: string
+  description: string
+  emoji: string | null
+  time_code_ids: string[] | null
+  group_id?: string | null
+  pinned?: boolean | null
+  position?: number | null
+  created_at: string
+}
+type GroupRow = { id: string; name: string; position: number; collapsed: boolean; created_at: string }
+
 export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
+  // Whether the "sidebar groups" database update (migration 005) has been run. Until it has,
+  // we save projects without the new group / pin / order fields so nothing breaks.
+  let hasGroups = true
+  const projectToRow = (p: Project) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    emoji: p.emoji,
+    time_code_ids: p.timeCodeIds,
+    created_at: p.createdAt,
+    ...(hasGroups ? { group_id: p.groupId, pinned: p.pinned, position: p.position } : {}),
+  })
+  const groupToRow = (g: ProjectGroup): GroupRow => ({ id: g.id, name: g.name, position: g.position, collapsed: g.collapsed, created_at: g.createdAt })
+
   return {
     kind: 'supabase',
     async load(): Promise<AppData> {
-      const [projects, tasks, codes, entries] = await Promise.all([
+      const [projects, tasks, codes, entries, groups] = await Promise.all([
         client.from('projects').select('*').order('created_at'),
         client.from('tasks').select('*').order('position'),
         client.from('time_codes').select('*').order('created_at'),
         client.from('time_entries').select('*').order('date'),
+        client.from('project_groups').select('*').order('position'),
       ])
-      const ps = check(projects) as Array<{ id: string; name: string; description: string; emoji: string | null; time_code_ids: string[] | null; created_at: string }>
+      const ps = check(projects) as ProjectRow[]
+      hasGroups = !groups.error
+      const projectGroups = groups.error
+        ? []
+        : (groups.data as GroupRow[]).map((g) => ({ id: g.id, name: g.name, position: g.position ?? 0, collapsed: !!g.collapsed, createdAt: g.created_at }))
       // If the time-tracking database update hasn't been run yet, these tables don't exist.
       // Carry on without them so the board still loads.
       const timeCodes = codes.error ? [] : (codes.data as TimeCodeRow[]).map(codeFromRow)
@@ -160,8 +192,12 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
           description: p.description ?? '',
           emoji: p.emoji || DEFAULT_PROJECT_EMOJI,
           timeCodeIds: p.time_code_ids ?? [],
+          groupId: p.group_id ?? null,
+          pinned: !!p.pinned,
+          position: p.position ?? 0,
           createdAt: p.created_at,
         })),
+        projectGroups,
         tasks: ts,
         timeCodes,
         timeEntries,
@@ -177,11 +213,17 @@ export function createSupabaseBackend(client: SupabaseClient): StorageBackend {
       check(await client.from('tasks').delete().eq('id', id))
     },
     async saveProject(p: Project) {
-      check(
-        await client
-          .from('projects')
-          .upsert({ id: p.id, name: p.name, description: p.description, emoji: p.emoji, time_code_ids: p.timeCodeIds, created_at: p.createdAt }),
-      )
+      check(await client.from('projects').upsert(projectToRow(p)))
+    },
+    async saveProjects(ps) {
+      if (ps.length) check(await client.from('projects').upsert(ps.map(projectToRow)))
+    },
+    async saveProjectGroups(gs) {
+      if (!hasGroups) throw new Error('Groups need a quick database update first (migration 005_project_groups.sql).')
+      if (gs.length) check(await client.from('project_groups').upsert(gs.map(groupToRow)))
+    },
+    async deleteProjectGroup(id) {
+      check(await client.from('project_groups').delete().eq('id', id))
     },
     async deleteProject(id) {
       check(await client.from('projects').delete().eq('id', id))

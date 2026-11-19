@@ -108,6 +108,23 @@ export interface Project {
   emoji: string
   /** Time codes new tasks in this project start with. */
   timeCodeIds: string[]
+  /** The sidebar group it sits under. Empty means it's in the main "Projects" list. */
+  groupId: string | null
+  /** Pinned projects show in a "Pinned" section at the top of the sidebar. They remember their group for when they're unpinned. */
+  pinned: boolean
+  /** Sort order inside its sidebar section. Lower numbers appear higher. */
+  position: number
+  createdAt: string
+}
+
+/** A named heading in the sidebar that projects can be placed under, e.g. "Admin & growth". */
+export interface ProjectGroup {
+  id: string
+  name: string
+  /** Order of the groups in the sidebar. Lower numbers appear higher. */
+  position: number
+  /** Folded shut, so only the heading shows. */
+  collapsed: boolean
   createdAt: string
 }
 
@@ -142,6 +159,7 @@ export interface TimeEntry {
 
 export interface AppData {
   projects: Project[]
+  projectGroups: ProjectGroup[]
   tasks: Task[]
   timeCodes: TimeCode[]
   timeEntries: TimeEntry[]

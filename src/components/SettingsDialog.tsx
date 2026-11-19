@@ -104,7 +104,7 @@ function General() {
         </span>
       </Row>
       <Row label="Download backup" description="Save every project and task to a file on your computer.">
-        <Button variant="secondary" size="sm" onClick={() => exportBackup(store.projects, store.tasks, store.timeCodes, store.timeEntries)}>
+        <Button variant="secondary" size="sm" onClick={() => exportBackup(store.projects, store.tasks, store.timeCodes, store.timeEntries, store.projectGroups)}>
           <Download /> Download
         </Button>
       </Row>

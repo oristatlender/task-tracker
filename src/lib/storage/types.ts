@@ -1,4 +1,4 @@
-import type { AppData, Project, Task, TaskImage, TimeCode, TimeEntry } from '../types'
+import type { AppData, Project, ProjectGroup, Task, TaskImage, TimeCode, TimeEntry } from '../types'
 
 /*
   A "storage backend" is anything that can save and load the board.
@@ -12,6 +12,9 @@ export interface StorageBackend {
   saveTasks(tasks: Task[]): Promise<void>
   deleteTask(id: string): Promise<void>
   saveProject(project: Project): Promise<void>
+  saveProjects(projects: Project[]): Promise<void>
+  saveProjectGroups(groups: ProjectGroup[]): Promise<void>
+  deleteProjectGroup(id: string): Promise<void>
   deleteProject(id: string): Promise<void>
   uploadImage(file: File): Promise<TaskImage>
   deleteImage(image: TaskImage): Promise<void>

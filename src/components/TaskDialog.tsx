@@ -164,7 +164,8 @@ function TaskEditor({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const startHere = useFeature('startHere')
   const timeTracking = useFeature('timeTracking')
-  const taskTimer = useFeature('taskTimer')
+  // The timer is part of time tracking: it only shows when both switches are on.
+  const taskTimer = { on: useFeature('taskTimer').on && timeTracking.on }
 
   return (
     <div className="flex min-h-0 flex-col">

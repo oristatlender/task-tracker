@@ -18,6 +18,7 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { QuickLogDialog } from './time/QuickLogDialog'
 import { Timesheet } from './time/Timesheet'
+import { TaskTimer, TimerPill } from './timer/TaskTimer'
 
 const SELECTED_KEY = 'selected-project'
 
@@ -46,6 +47,7 @@ export function Workspace({ account }: { account?: Account }) {
   const [timesheetOpen, setTimesheetOpen] = useState(false)
   const showTimesheet = timeTracking.on && timesheetOpen
   const [quickLogOpen, setQuickLogOpen] = useState(false)
+  const taskTimer = useFeature('taskTimer')
   // Picking a project (or All tasks) in the sidebar goes back to the board.
   const select = (id: string | null) => {
     setSelected(id)
@@ -191,6 +193,7 @@ export function Workspace({ account }: { account?: Account }) {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tasks" className="h-9 pl-8" />
           </div>
+          {taskTimer.on && <TimerPill onOpenTask={setOpenTask} />}
           {timeTracking.on && (
             <Button variant="outline" onClick={() => setQuickLogOpen(true)} title="Log time for a meeting, admin, or any task">
               <Clock /> Log time
@@ -223,6 +226,7 @@ export function Workspace({ account }: { account?: Account }) {
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} account={account} />
       {timeTracking.on && <QuickLogDialog open={quickLogOpen} onOpenChange={setQuickLogOpen} />}
+      {taskTimer.on && <TaskTimer openTaskId={openTask} onOpenTask={setOpenTask} />}
 
       {/* If you close the window right after completing a task, the Undo note stays on the board for its last few seconds. */}
       {justCompleted && !openTask && (

@@ -86,6 +86,7 @@ export function SettingsDialog({
 function General() {
   const store = useStore()
   const startHere = useFeature('startHere')
+  const taskTimer = useFeature('taskTimer')
   const fileRef = useRef<HTMLInputElement>(null)
   const synced = store.backend.kind === 'supabase'
 
@@ -94,6 +95,9 @@ function General() {
       <SectionTitle>General</SectionTitle>
       <Row label={startHere.label} description="Pick how much time you have and get one task to start with. Also shows size tags on cards.">
         <Switch checked={startHere.on} onChange={startHere.toggle} label={startHere.label} />
+      </Row>
+      <Row label={`${taskTimer.label} (beta)`} description="Time a task from its window, keep the clock in a small pop-out, and write what you did when you stop.">
+        <Switch checked={taskTimer.on} onChange={taskTimer.toggle} label={taskTimer.label} />
       </Row>
 
       <SectionTitle className="pt-6">Your data</SectionTitle>

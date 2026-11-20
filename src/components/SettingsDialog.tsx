@@ -1,4 +1,4 @@
-import { Clock, Cloud, Download, HardDrive, LogOut, Palette, Settings2, Upload, UserRound } from 'lucide-react'
+import { Clock, Cloud, Download, HardDrive, Keyboard, LogOut, Palette, Settings2, Upload, UserRound } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import type { Account } from '@/lib/account'
 import { exportBackup, readBackup } from '@/lib/backup'
@@ -11,13 +11,14 @@ import { Dialog, DialogContent } from './ui/dialog'
 import { Input } from './ui/input'
 import { TimeCodesSettings } from './time/TimeCodesSettings'
 
-export type SettingsSection = 'general' | 'account' | 'appearance' | 'time'
+export type SettingsSection = 'general' | 'account' | 'appearance' | 'time' | 'shortcuts'
 
 const SECTIONS: { id: SettingsSection; label: string; icon: typeof Settings2 }[] = [
   { id: 'general', label: 'General', icon: Settings2 },
   { id: 'account', label: 'Account', icon: UserRound },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'time', label: 'Time tracking', icon: Clock },
+  { id: 'shortcuts', label: 'Keyboard shortcuts', icon: Keyboard },
 ]
 
 /*
@@ -74,6 +75,7 @@ export function SettingsDialog({
             {section === 'account' && <AccountSection account={account} />}
             {section === 'appearance' && <Appearance />}
             {section === 'time' && <TimeTracking />}
+            {section === 'shortcuts' && <Shortcuts />}
           </div>
         </div>
       </DialogContent>
@@ -83,9 +85,71 @@ export function SettingsDialog({
 
 /* ---------- Sections ---------- */
 
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+const MOD = isMac ? '⌘' : 'Ctrl'
+const ALT = isMac ? '⌥' : 'Alt'
+const SHIFT = isMac ? '⇧' : 'Shift'
+
+/** Every keyboard shortcut in the app. Each entry is the keys pressed together, then what it does. */
+function Shortcuts() {
+  const taskTimer = useFeature('taskTimer').on
+  const groups: { title: string; items: [string[], string][] }[] = [
+    {
+      title: 'Anywhere',
+      items: [
+        [['N'], 'New task'],
+        [['['], 'Collapse or pin the sidebar'],
+        [[MOD, ','], 'Open Settings'],
+        [['Esc'], 'Close the open window'],
+      ],
+    },
+    {
+      title: 'In a task',
+      items: [
+        [['←'], 'Previous task'],
+        [['→'], 'Next task'],
+        [[MOD, 'Enter'], 'Post a comment'],
+      ],
+    },
+  ]
+  if (taskTimer)
+    groups.push({
+      title: 'Timer',
+      items: [
+        [[ALT, SHIFT, 'S'], 'Start or stop the timer'],
+        [[ALT, SHIFT, 'P'], 'Open or close the pop-out'],
+        [[MOD, 'Enter'], 'Save the note when the timer stops'],
+      ],
+    })
+
+  return (
+    <>
+      <SectionTitle>Keyboard shortcuts</SectionTitle>
+      {groups.map((g, i) => (
+        <div key={g.title} className={cn(i > 0 && 'pt-5')}>
+          <div className="pb-1 text-xs font-medium text-muted-foreground">{g.title}</div>
+          {g.items.map(([keys, label]) => (
+            <div key={label} className="flex items-center justify-between gap-4 border-b py-2.5 text-sm last:border-b-0">
+              <span>{label}</span>
+              <span className="flex shrink-0 gap-1">
+                {keys.map((k) => (
+                  <kbd key={k} className="min-w-6 rounded border bg-muted px-1.5 py-0.5 text-center font-sans text-xs text-muted-foreground shadow-xs">
+                    {k}
+                  </kbd>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
 function General() {
   const store = useStore()
   const startHere = useFeature('startHere')
+  const taskTimer = useFeature('taskTimer')
   const fileRef = useRef<HTMLInputElement>(null)
   const synced = store.backend.kind === 'supabase'
 
@@ -94,6 +158,9 @@ function General() {
       <SectionTitle>General</SectionTitle>
       <Row label={startHere.label} description="Pick how much time you have and get one task to start with. Also shows size tags on cards.">
         <Switch checked={startHere.on} onChange={startHere.toggle} label={startHere.label} />
+      </Row>
+      <Row label={`${taskTimer.label} (beta)`} description="Time a task from its window, keep the clock in a small pop-out, and write what you did when you stop.">
+        <Switch checked={taskTimer.on} onChange={taskTimer.toggle} label={taskTimer.label} />
       </Row>
 
       <SectionTitle className="pt-6">Your data</SectionTitle>

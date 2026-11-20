@@ -10,6 +10,8 @@ const FEATURES = {
   startHere: { label: 'Start Here', defaultOn: true },
   /** Time codes, logging time on tasks, and the weekly timesheet summary. Off until you try it. */
   timeTracking: { label: 'Time tracking', defaultOn: false },
+  /** Start a timer from a task, keep it in a small pop-out window, and write a note when you stop. */
+  taskTimer: { label: 'Task timer', defaultOn: true },
 } as const
 
 export type Feature = keyof typeof FEATURES

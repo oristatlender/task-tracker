@@ -11,6 +11,7 @@ import { useFeature } from '@/state/features'
 import { boardOrder, loadCollapsedColumns } from '@/lib/order'
 import { TimeCodesField } from './time/TimeCodesField'
 import { TaskTime } from './time/TaskTime'
+import { TimerButton } from './timer/TaskTimer'
 
 /*
   The full task view. Everything saves as you go: text fields save when you click away,
@@ -163,6 +164,7 @@ function TaskEditor({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const startHere = useFeature('startHere')
   const timeTracking = useFeature('timeTracking')
+  const taskTimer = useFeature('taskTimer')
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -193,6 +195,12 @@ function TaskEditor({
 
         {/* Details sidebar */}
         <aside className="space-y-4 md:border-l md:pl-5">
+          {/* Leaves room for the window's close button in the corner. */}
+          {taskTimer.on && !done && (
+            <div className="pr-8">
+              <TimerButton task={task} />
+            </div>
+          )}
           <Field label="Status">
             <Select
               value={task.status}

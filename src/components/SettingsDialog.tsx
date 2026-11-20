@@ -92,7 +92,10 @@ const SHIFT = isMac ? '⇧' : 'Shift'
 
 /** Every keyboard shortcut in the app. Each entry is the keys pressed together, then what it does. */
 function Shortcuts() {
-  const taskTimer = useFeature('taskTimer').on
+  // The timer is part of time tracking, so its shortcuts only apply when both are on.
+  const timerOn = useFeature('taskTimer').on
+  const timeTrackingOn = useFeature('timeTracking').on
+  const taskTimer = timerOn && timeTrackingOn
   const groups: { title: string; items: [string[], string][] }[] = [
     {
       title: 'Anywhere',
@@ -149,7 +152,6 @@ function Shortcuts() {
 function General() {
   const store = useStore()
   const startHere = useFeature('startHere')
-  const taskTimer = useFeature('taskTimer')
   const fileRef = useRef<HTMLInputElement>(null)
   const synced = store.backend.kind === 'supabase'
 
@@ -158,9 +160,6 @@ function General() {
       <SectionTitle>General</SectionTitle>
       <Row label={startHere.label} description="Pick how much time you have and get one task to start with. Also shows size tags on cards.">
         <Switch checked={startHere.on} onChange={startHere.toggle} label={startHere.label} />
-      </Row>
-      <Row label={`${taskTimer.label} (beta)`} description="Time a task from its window, keep the clock in a small pop-out, and write what you did when you stop.">
-        <Switch checked={taskTimer.on} onChange={taskTimer.toggle} label={taskTimer.label} />
       </Row>
 
       <SectionTitle className="pt-6">Your data</SectionTitle>
@@ -203,6 +202,7 @@ function General() {
 
 function TimeTracking() {
   const timeTracking = useFeature('timeTracking')
+  const taskTimer = useFeature('taskTimer')
   return (
     <>
       <SectionTitle>Time tracking</SectionTitle>
@@ -212,6 +212,12 @@ function TimeTracking() {
       >
         <Switch checked={timeTracking.on} onChange={timeTracking.toggle} label={timeTracking.label} />
       </Row>
+      {/* The timer logs to your timesheet, so it only exists while time tracking is on. */}
+      {timeTracking.on && (
+        <Row label={`${taskTimer.label} (beta)`} description="Time a task from its window, keep the clock in a small pop-out, and write what you did when you stop.">
+          <Switch checked={taskTimer.on} onChange={taskTimer.toggle} label={taskTimer.label} />
+        </Row>
+      )}
       {timeTracking.on && (
         <div className="pt-4">
           <TimeCodesSettings />

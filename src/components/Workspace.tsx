@@ -47,7 +47,8 @@ export function Workspace({ account }: { account?: Account }) {
   const [timesheetOpen, setTimesheetOpen] = useState(false)
   const showTimesheet = timeTracking.on && timesheetOpen
   const [quickLogOpen, setQuickLogOpen] = useState(false)
-  const taskTimer = useFeature('taskTimer')
+  // The timer is part of time tracking: it only shows when both switches are on.
+  const taskTimer = { on: useFeature('taskTimer').on && timeTracking.on }
   // Picking a project (or All tasks) in the sidebar goes back to the board.
   const select = (id: string | null) => {
     setSelected(id)
